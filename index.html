@@ -341,7 +341,7 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 15:13 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 15:28 GMT</span></p>
     </footer>
 
   </main>
@@ -415,8 +415,13 @@
       recruitmentAvailable: false,
       players: [],
       nightVotes: {},
+      nightTiedTargetIds: [], // Restricts night target choices during a tie revote
+      nightRevoteDone: false,
       dayVotes: {},
+      tiedTargetIds: [], // Restricts round table choices to tied players only during a revote
+      revoteDone: false,
       finalChoices: {},
+      finalVoteActive: false,
       lastMurdered: null,
       lastBanished: null,
       lastBanishedRoleHidden: false,
@@ -701,6 +706,11 @@
       gameState.lastBanishedRoleHidden = false;
       gameState.finalPauseSecondsLeft = 0;
       gameState.finalChoices = {};
+      gameState.finalVoteActive = false;
+      gameState.tiedTargetIds = [];
+      gameState.revoteDone = false;
+      gameState.nightTiedTargetIds = [];
+      gameState.nightRevoteDone = false;
       gameState.phase = 'ROLE';
       broadcastState();
     }
@@ -732,6 +742,8 @@
         gameState.nightCount = 1;
         gameState.phase = 'NIGHT';
         gameState.nightVotes = {};
+        gameState.nightTiedTargetIds = [];
+        gameState.nightRevoteDone = false;
         broadcastState();
       } else {
         document.getElementById('ack-role-btn').classList.add('hidden');
@@ -780,7 +792,7 @@
         selectedTarget = null;
 
         const toggleEl = document.getElementById('traitor-mode-toggle');
-        const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
+        const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && (!gameState.nightTiedTargetIds || gameState.nightTiedTargetIds.length === 0);
         if (canRecruit) {
           toggleEl.classList.remove('hidden');
         } else {
@@ -798,6 +810,7 @@
     function renderNightTargetList() {
       const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
       const isRecruit = canRecruit && traitorNightMode === 'RECRUIT';
+      const isNightRevote = Array.isArray(gameState.nightTiedTargetIds) && gameState.nightTiedTargetIds.length > 0;
       const modeMurderBtn = document.getElementById('mode-murder-btn');
       const modeRecruitBtn = document.getElementById('mode-recruit-btn');
       const labelEl = document.getElementById('night-action-label');
@@ -814,15 +827,24 @@
         traitorNightMode = 'MURDER';
         modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200 ring-2 ring-red-500/60';
         modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300';
-        labelEl.innerText = 'Traitor Objective: Select a Faithful to Murder';
-        hintEl.innerText = 'Note: If a target holds a Shield, their shield will protect them from murder.';
+        labelEl.innerText = isNightRevote
+          ? 'Tie Revote: Only Tied Targets Can Be Selected'
+          : 'Traitor Objective: Select a Faithful to Murder';
+        hintEl.innerText = isNightRevote
+          ? 'Traitors tied on the last vote—choose between the tied players only.'
+          : 'Note: If a target holds a Shield, their shield will protect them from murder.';
         submitBtn.innerText = 'Confirm Murder Target';
       }
 
       const optionsEl = document.getElementById('murder-options');
       optionsEl.innerHTML = '';
 
-      gameState.players.filter(p => p.alive && p.role === 'FAITHFUL').forEach(p => {
+      let candidates = gameState.players.filter(p => p.alive && p.role === 'FAITHFUL');
+      if (isNightRevote) {
+        candidates = candidates.filter(p => gameState.nightTiedTargetIds.includes(p.id));
+      }
+
+      candidates.forEach(p => {
         const isSelected = selectedTarget === p.id;
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -837,7 +859,7 @@
           selectedTarget = p.id;
           renderNightTargetList();
         };
-        const badgeText = isSelected ? '✓ Selected' : 'Faithful';
+        const badgeText = isSelected ? '✓ Selected' : (isNightRevote ? 'Tied Target' : 'Faithful');
         const badgeClass = isSelected
           ? (isRecruit ? 'text-xs font-bold text-amber-300' : 'text-xs font-bold text-red-300')
           : 'text-xs text-slate-500';
@@ -869,9 +891,15 @@
     function checkNightVotesComplete() {
       if (!isHost) return;
       const aliveTraitors = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
+      const allowedNightTargets = gameState.nightTiedTargetIds && gameState.nightTiedTargetIds.length > 0
+        ? gameState.nightTiedTargetIds
+        : null;
+
       if (aliveTraitors.length > 0 && aliveTraitors.every(p => {
         const v = gameState.nightVotes[p.id];
-        return v && gameState.players.some(t => t.id === v.targetId && t.alive && t.role === 'FAITHFUL');
+        if (!v) return false;
+        if (allowedNightTargets && !allowedNightTargets.includes(v.targetId)) return false;
+        return gameState.players.some(t => t.id === v.targetId && t.alive && t.role === 'FAITHFUL');
       })) {
         const voteCounts = {};
         Object.values(gameState.nightVotes).forEach(v => {
@@ -880,13 +908,29 @@
         });
 
         let maxCount = 0;
-        let winningKey = null;
-        Object.entries(voteCounts).forEach(([key, count]) => {
-          if (count > maxCount) {
-            maxCount = count;
-            winningKey = key;
-          }
+        Object.values(voteCounts).forEach(count => {
+          if (count > maxCount) maxCount = count;
         });
+
+        const topEntries = Object.entries(voteCounts)
+          .filter(([, count]) => count === maxCount)
+          .map(([key]) => key);
+
+        if (topEntries.length > 1 && !gameState.nightRevoteDone) {
+          const tiedFaithfulIds = topEntries
+            .map(key => key.split(':')[1])
+            .filter(id => gameState.players.some(p => p.id === id && p.alive && p.role === 'FAITHFUL'));
+          gameState.nightTiedTargetIds = Array.from(new Set(tiedFaithfulIds));
+          gameState.nightRevoteDone = true;
+          gameState.nightVotes = {};
+          selectedTarget = null;
+          broadcastState();
+          return;
+        }
+
+        const winningKey = topEntries[Math.floor(Math.random() * topEntries.length)];
+        gameState.nightTiedTargetIds = [];
+        gameState.nightRevoteDone = false;
 
         const [action, targetId] = winningKey.split(':');
         const target = gameState.players.find(p => p.id === targetId);
@@ -1164,11 +1208,14 @@
       gameState.phase = 'ROUNDTABLE';
       gameState.dayVotes = {};
       gameState.finalChoices = {};
+      gameState.finalVoteActive = false;
+      gameState.tiedTargetIds = [];
+      gameState.revoteDone = false;
       selectedTarget = null;
       broadcastState();
     }
 
-    function renderBanishCandidateList(candidates) {
+    function renderBanishCandidateList(candidates, isTieRevote = false) {
       const optionsEl = document.getElementById('roundtable-options');
       optionsEl.innerHTML = '';
 
@@ -1183,9 +1230,9 @@
         }
         btn.onclick = () => {
           selectedTarget = p.id;
-          renderBanishCandidateList(candidates);
+          renderBanishCandidateList(candidates, isTieRevote);
         };
-        const badgeText = isSelected ? '✓ Selected' : 'Suspect';
+        const badgeText = isSelected ? '✓ Selected' : (isTieRevote ? 'Tied' : 'Suspect');
         const badgeClass = isSelected ? 'text-xs font-bold text-amber-300' : 'text-xs text-slate-500';
         btn.innerHTML = `<span>${p.name}</span><span class="${badgeClass}">${badgeText}</span>`;
         optionsEl.appendChild(btn);
@@ -1195,7 +1242,7 @@
     function setupRoundtableUI() {
       const me = gameState.players.find(p => p.id === myId);
       const alivePlayers = gameState.players.filter(p => p.alive);
-      const isFinalTwo = alivePlayers.length === 2;
+      const isFinalTwo = alivePlayers.length === 2 && !gameState.finalVoteActive && (!gameState.tiedTargetIds || gameState.tiedTargetIds.length === 0);
 
       const summaryEl = document.getElementById('roundtable-mission-summary');
       if (gameState.lastMissionSummary) {
@@ -1247,18 +1294,32 @@
 
       standardBox.classList.remove('hidden');
       finalBox.classList.add('hidden');
-      headingEl.innerText = 'Cast Your Vote';
-      subtextEl.innerText = alivePlayers.length <= 4
-        ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
-        : 'Vote for the player you believe is a Traitor.';
+
+      const isTieRevote = Array.isArray(gameState.tiedTargetIds) && gameState.tiedTargetIds.length > 0;
+      if (isTieRevote) {
+        headingEl.innerText = 'Tie Revote';
+        subtextEl.innerText = 'Votes were tied! You can only vote for one of the tied players.';
+      } else if (gameState.finalVoteActive) {
+        headingEl.innerText = 'Final Banishment Vote';
+        subtextEl.innerText = 'Select the player to banish.';
+      } else {
+        headingEl.innerText = 'Cast Your Vote';
+        subtextEl.innerText = alivePlayers.length <= 4
+          ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
+          : 'Vote for the player you believe is a Traitor.';
+      }
 
       selectedTarget = null;
       document.getElementById('submit-banish-btn').classList.remove('hidden');
       document.getElementById('submit-banish-btn').disabled = false;
-      document.getElementById('submit-banish-btn').innerText = 'Cast Banishment Vote';
+      document.getElementById('submit-banish-btn').innerText = isTieRevote ? 'Cast Revote' : 'Cast Banishment Vote';
 
-      const candidates = alivePlayers.filter(p => p.id !== myId);
-      renderBanishCandidateList(candidates);
+      let candidates = alivePlayers.filter(p => p.id !== myId);
+      if (isTieRevote) {
+        // Only allow picking players who were tied (excluding oneself if somehow tied with self)
+        candidates = alivePlayers.filter(p => gameState.tiedTargetIds.includes(p.id) && p.id !== myId);
+      }
+      renderBanishCandidateList(candidates, isTieRevote);
     }
 
     function submitBanishVote() {
@@ -1296,33 +1357,15 @@
         } else {
           gameState.dayVotes = {};
           gameState.finalChoices = {};
+          gameState.finalVoteActive = true;
+          gameState.tiedTargetIds = [];
+          gameState.revoteDone = false;
+          selectedTarget = null;
           broadcastState();
-          renderFinalTwoVoteTargets(alivePlayers);
         }
       } else {
         broadcastState();
       }
-    }
-
-    function renderFinalTwoVoteTargets(alivePlayers) {
-      const standardBox = document.getElementById('roundtable-standard-box');
-      const finalBox = document.getElementById('roundtable-final-box');
-      const me = gameState.players.find(p => p.id === myId);
-      if (!me || !me.alive) return;
-
-      standardBox.classList.remove('hidden');
-      finalBox.classList.add('hidden');
-      document.getElementById('roundtable-heading').innerText = 'Final Banishment Vote';
-      document.getElementById('roundtable-subtext').innerText = 'Select the player to banish.';
-
-      selectedTarget = null;
-      const submitBtn = document.getElementById('submit-banish-btn');
-      submitBtn.classList.remove('hidden');
-      submitBtn.disabled = false;
-      submitBtn.innerText = 'Cast Banishment Vote';
-
-      const candidates = alivePlayers.filter(p => p.id !== myId);
-      renderBanishCandidateList(candidates);
     }
 
     function startFinalRoundsPause(winnerRole) {
@@ -1330,7 +1373,7 @@
       if (finalPauseTimer) clearInterval(finalPauseTimer);
 
       gameState.winner = winnerRole;
-      gameState.finalPauseSecondsLeft = 7; // Within 5 to 10 seconds
+      gameState.finalPauseSecondsLeft = 7;
       gameState.phase = 'BANISHMENT';
       broadcastState();
 
@@ -1351,20 +1394,44 @@
     function checkDayVotesComplete() {
       if (!isHost) return;
       const aliveBefore = gameState.players.filter(p => p.alive);
-      if (aliveBefore.length > 0 && aliveBefore.every(p => gameState.dayVotes[p.id] && gameState.players.some(t => t.id === gameState.dayVotes[p.id] && t.alive && t.id !== p.id))) {
+      const allowedTargets = gameState.tiedTargetIds && gameState.tiedTargetIds.length > 0
+        ? gameState.tiedTargetIds
+        : null;
+
+      if (aliveBefore.length > 0 && aliveBefore.every(p => {
+        const targetId = gameState.dayVotes[p.id];
+        if (!targetId || targetId === p.id) return false;
+        if (allowedTargets && !allowedTargets.includes(targetId)) return false;
+        return gameState.players.some(t => t.id === targetId && t.alive);
+      })) {
         const counts = {};
         Object.values(gameState.dayVotes).forEach(tId => {
           counts[tId] = (counts[tId] || 0) + 1;
         });
 
         let maxVotes = 0;
-        let banishedId = null;
-        Object.entries(counts).forEach(([tId, count]) => {
-          if (count > maxVotes) {
-            maxVotes = count;
-            banishedId = tId;
-          }
+        Object.values(counts).forEach(count => {
+          if (count > maxVotes) maxVotes = count;
         });
+
+        const tiedIds = Object.entries(counts)
+          .filter(([, count]) => count === maxVotes)
+          .map(([tId]) => tId);
+
+        // If there is a tie and we haven't already done a revote for this round table, do a revote restricting choices to tied players
+        if (tiedIds.length > 1 && !gameState.revoteDone) {
+          gameState.tiedTargetIds = tiedIds;
+          gameState.revoteDone = true;
+          gameState.dayVotes = {};
+          selectedTarget = null;
+          broadcastState();
+          return;
+        }
+
+        const banishedId = tiedIds[Math.floor(Math.random() * tiedIds.length)];
+        gameState.tiedTargetIds = [];
+        gameState.revoteDone = false;
+        gameState.finalVoteActive = false;
 
         const isFinalRounds = aliveBefore.length <= 4;
         gameState.lastBanishedRoleHidden = isFinalRounds;
@@ -1386,7 +1453,6 @@
           gameState.winner = 'FAITHFUL';
           gameState.phase = 'GAMEOVER';
         } else if (isFinalRounds && aliveTraitors.length === 0) {
-          // On final rounds, if all traitors are eliminated, pause 5-10 seconds before game over so the game flows
           startFinalRoundsPause('FAITHFUL');
           return;
         } else if (banishedWasTraitor && gameState.initialTraitorCount >= 2 && aliveTraitors.length > 0) {
@@ -1450,6 +1516,8 @@
       gameState.nightCount = (gameState.nightCount || 1) + 1;
       gameState.phase = 'NIGHT';
       gameState.nightVotes = {};
+      gameState.nightTiedTargetIds = [];
+      gameState.nightRevoteDone = false;
       broadcastState();
     }
 
