@@ -101,9 +101,10 @@
         <p id="role-desc" class="text-sm text-slate-300">You must work with your fellow Traitor to eliminate the Faithful without getting caught.</p>
       </div>
 
-      <button onclick="acknowledgeRole()" class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold rounded-xl transition">
+      <button id="ack-role-btn" onclick="acknowledgeRole()" class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold rounded-xl transition">
         I Understand
       </button>
+      <p id="role-waiting-msg" class="text-xs text-slate-500 italic hidden">Waiting for the Host to begin the Night...</p>
     </section>
 
     <!-- Screen: Night Conclave (Traitors Only / Faithful Waiting) -->
@@ -149,17 +150,55 @@
         <p class="text-sm text-slate-300">was murdered by the Traitors during the night and will take no further part in the game.</p>
       </div>
 
-      <button id="proceed-roundtable-btn" onclick="proceedToRoundtable()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition hidden">
-        Gather at the Round Table
+      <button id="proceed-challenge-btn" onclick="proceedToChallenge()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition hidden">
+        Begin Today's Mission
       </button>
-      <p id="waiting-roundtable-msg" class="text-xs text-slate-500 italic">Waiting for host to proceed...</p>
+      <p id="waiting-challenge-msg" class="text-xs text-slate-500 italic">Waiting for host to reveal the daily mission...</p>
+    </section>
+
+    <!-- Screen: Day Mission / Challenge -->
+    <section id="screen-challenge" class="space-y-6 text-center hidden">
+      <div class="space-y-2">
+        <div class="inline-block px-3 py-1 bg-emerald-950 border border-emerald-500/30 rounded-full text-emerald-300 text-xs font-semibold uppercase tracking-widest mb-1">
+          Phase 3: The Mission
+        </div>
+        <h2 class="font-cinzel text-2xl font-bold text-amber-200">Daily Challenge</h2>
+        <p class="text-xs text-slate-400">Current Prize Pot: <span id="challenge-pot-display" class="text-amber-400 font-bold">£0</span></p>
+      </div>
+
+      <div class="p-6 bg-slate-800/80 border border-amber-500/30 rounded-2xl space-y-4 card-glow">
+        <div class="text-4xl" id="challenge-icon">🎯</div>
+        <h3 id="challenge-title" class="font-cinzel text-xl font-bold text-amber-300">---</h3>
+        <p id="challenge-desc" class="text-sm text-slate-200 leading-relaxed">---</p>
+        <div class="inline-block px-3 py-1 bg-slate-900 rounded-lg text-xs text-amber-400 font-semibold border border-slate-700" id="challenge-reward">
+          Reward: £1,000
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <p class="text-xs text-slate-400">Players Completed: <span id="challenge-completed-count" class="text-white font-bold">0 / 0</span></p>
+        <button id="complete-challenge-btn" onclick="markChallengeDone()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition">
+          I Completed the Mission!
+        </button>
+        <p id="challenge-dead-msg" class="text-xs text-slate-500 italic hidden">You have been eliminated and can watch the mission unfold.</p>
+      </div>
+
+      <div id="host-challenge-controls" class="pt-4 border-t border-slate-800 space-y-2 hidden">
+        <button onclick="rerollChallenge()" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-sm font-semibold rounded-xl transition">
+          🔄 Pick a Different Challenge
+        </button>
+        <button onclick="proceedToRoundtable()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition">
+          Gather at the Round Table
+        </button>
+      </div>
+      <p id="waiting-roundtable-msg" class="text-xs text-slate-500 italic">Waiting for host to gather at the Round Table...</p>
     </section>
 
     <!-- Screen: Round Table Voting -->
     <section id="screen-roundtable" class="space-y-6 text-center hidden">
       <div class="space-y-2">
         <div class="inline-block px-3 py-1 bg-red-950 border border-red-500/30 rounded-full text-red-300 text-xs font-semibold uppercase tracking-widest mb-1">
-          Phase 3: The Round Table
+          Phase 4: The Round Table
         </div>
         <h2 class="font-cinzel text-2xl font-bold text-amber-200">Cast Your Vote</h2>
         <p class="text-slate-400 text-xs">Vote for the player you believe is a Traitor.</p>
@@ -200,6 +239,7 @@
         <div id="winner-icon" class="text-5xl">🏆</div>
         <h2 id="winner-title" class="font-cinzel text-3xl font-black">--- WINS</h2>
         <p id="winner-desc" class="text-sm">All Traitors have been banished!</p>
+        <p class="text-amber-400 font-bold text-lg pt-2">Final Prize Pot: <span id="final-pot-display">£0</span></p>
       </div>
 
       <button onclick="location.reload()" class="w-full py-3.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold rounded-xl transition">
@@ -210,6 +250,70 @@
   </main>
 
   <script>
+    // At-Home Daily Challenges
+    const CHALLENGES = [
+      {
+        icon: "🔍",
+        title: "Colour Scavenger Hunt",
+        desc: "Find 3 different objects around your home that are the colour gold, yellow, or red and show them on camera (or describe them) within 60 seconds.",
+        reward: 1000
+      },
+      {
+        icon: "📚",
+        title: "The Book Stack",
+        desc: "Grab any book nearby and balance it flat on your head while saying: 'I am 100% Faithful, I promise.' Bonus points if you can stand up and sit back down without dropping it!",
+        reward: 1000
+      },
+      {
+        icon: "✍️",
+        title: "Blindfolded Castle",
+        desc: "Close your eyes and draw a castle with a piece of paper and pen in 30 seconds. Hold up your masterpiece for the group to judge!",
+        reward: 1000
+      },
+      {
+        icon: "🗣️",
+        title: "Tongue Twister Trial",
+        desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling. If you slip up, try again until the group approves.",
+        reward: 1000
+      },
+      {
+        icon: "🥄",
+        title: "Spoon & Balance",
+        desc: "Fetch a spoon from the kitchen and balance a small household object (like a sock, coin, or rubber) on it for 15 seconds straight.",
+        reward: 1000
+      },
+      {
+        icon: "🧠",
+        title: "Quick-Fire Trivia",
+        desc: "Each player must name 3 capital cities, 3 animals, or 3 foods starting with the first letter of their own name in under 15 seconds.",
+        reward: 1000
+      },
+      {
+        icon: "🧦",
+        title: "Sock Puppet Confession",
+        desc: "Put a clean sock on your hand and introduce your 'twin' who insists you are definitely NOT a Traitor. Keep a straight face for 20 seconds!",
+        reward: 1000
+      },
+      {
+        icon: "🎭",
+        title: "Silent Charades",
+        desc: "Take turns acting out a famous movie, animal, or everyday chore with zero sound. The rest of the group must guess it correctly.",
+        reward: 1000
+      },
+      {
+        icon: "⏱️",
+        title: "Human Stopwatch",
+        desc: "Close your eyes and try to stop or call out when you think EXACTLY 15 seconds have passed. Whoever gets closest earns the group's trust.",
+        reward: 1000
+      },
+      {
+        icon: "🧊",
+        title: "The Freeze Frame",
+        desc: "Strike your most dramatic 'shocked at Breakfast' pose and hold completely still without blinking or laughing for 20 seconds.",
+        reward: 1000
+      }
+    ];
+
     // App State
     let peer = null;
     let myId = '';
@@ -220,20 +324,24 @@
     let hostConn = null; // client only
 
     let gameState = {
-      phase: 'LOBBY', // LOBBY, ROLE, NIGHT, BREAKFAST, ROUNDTABLE, BANISHMENT, GAMEOVER
+      phase: 'LOBBY', // LOBBY, ROLE, NIGHT, BREAKFAST, CHALLENGE, ROUNDTABLE, BANISHMENT, GAMEOVER
       players: [], // { id, name, isHost, alive, role }
       nightVotes: {}, // { traitorId: targetId }
       dayVotes: {}, // { voterId: targetId }
       lastMurdered: null,
       lastBanished: null,
-      winner: null
+      winner: null,
+      prizePot: 0,
+      currentChallenge: null,
+      usedChallengeIndices: [],
+      challengeCompletedBy: [] // array of playerIds
     };
 
     let selectedTarget = null;
 
     // Helper: Show specific screen
     function showScreen(screenId) {
-      const screens = ['welcome', 'lobby', 'role', 'night', 'breakfast', 'roundtable', 'banishment', 'gameover'];
+      const screens = ['welcome', 'lobby', 'role', 'night', 'breakfast', 'challenge', 'roundtable', 'banishment', 'gameover'];
       screens.forEach(s => {
         document.getElementById(`screen-${s}`).classList.add('hidden');
       });
@@ -246,6 +354,17 @@
       let res = '';
       for (let i = 0; i < 4; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
       return res;
+    }
+
+    // Helper: Pick a random unused challenge
+    function pickRandomChallenge() {
+      if (gameState.usedChallengeIndices.length >= CHALLENGES.length) {
+        gameState.usedChallengeIndices = [];
+      }
+      const available = CHALLENGES.map((_, idx) => idx).filter(idx => !gameState.usedChallengeIndices.includes(idx));
+      const chosenIdx = available[Math.floor(Math.random() * available.length)];
+      gameState.usedChallengeIndices.push(chosenIdx);
+      return CHALLENGES[chosenIdx];
     }
 
     // 1. Host Creates Room
@@ -271,7 +390,7 @@
 
       peer.on('error', (err) => {
         if (err.type === 'unavailable-id') {
-          createRoom(); // Retry with new code if collision
+          createRoom();
         } else {
           showError('Connection error. Try again.');
         }
@@ -312,7 +431,7 @@
         });
       });
 
-      peer.on('error', (err) => {
+      peer.on('error', () => {
         showError('Could not find room code. Check and try again.');
       });
     }
@@ -352,6 +471,11 @@
       } else if (data.type === 'NIGHT_VOTE') {
         gameState.nightVotes[data.voterId] = data.targetId;
         checkNightVotesComplete();
+      } else if (data.type === 'CHALLENGE_DONE') {
+        if (!gameState.challengeCompletedBy.includes(data.playerId)) {
+          gameState.challengeCompletedBy.push(data.playerId);
+          broadcastState();
+        }
       } else if (data.type === 'BANISH_VOTE') {
         gameState.dayVotes[data.voterId] = data.targetId;
         checkDayVotesComplete();
@@ -390,6 +514,9 @@
       } else if (gameState.phase === 'BREAKFAST') {
         setupBreakfastUI();
         showScreen('breakfast');
+      } else if (gameState.phase === 'CHALLENGE') {
+        setupChallengeUI();
+        showScreen('challenge');
       } else if (gameState.phase === 'ROUNDTABLE') {
         setupRoundtableUI();
         showScreen('roundtable');
@@ -439,13 +566,10 @@
     function startGame() {
       if (!isHost || gameState.players.length < 3) return;
 
-      // Assign Traitors based on the actual number of players.
-      // 3–6 players: 1 Traitor; 7–10: 2; 11–14: 3; and so on.
       const playerCount = gameState.players.length;
       const traitorCount = playerCount >= 6 ? 2 : 1;
       const shuffledPlayers = [...gameState.players];
 
-      // Fisher–Yates shuffle for a fair random selection.
       for (let i = shuffledPlayers.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [shuffledPlayers[i], shuffledPlayers[j]] = [shuffledPlayers[j], shuffledPlayers[i]];
@@ -457,6 +581,8 @@
         p.alive = true;
       });
 
+      gameState.prizePot = 0;
+      gameState.usedChallengeIndices = [];
       gameState.phase = 'ROLE';
       broadcastState();
     }
@@ -467,6 +593,9 @@
       const roleTitle = document.getElementById('role-title');
       const roleIcon = document.getElementById('role-icon');
       const roleDesc = document.getElementById('role-desc');
+
+      document.getElementById('ack-role-btn').classList.remove('hidden');
+      document.getElementById('role-waiting-msg').classList.add('hidden');
 
       if (me.role === 'TRAITOR') {
         roleTitle.innerText = 'TRAITOR';
@@ -486,6 +615,9 @@
         gameState.phase = 'NIGHT';
         gameState.nightVotes = {};
         broadcastState();
+      } else {
+        document.getElementById('ack-role-btn').classList.add('hidden');
+        document.getElementById('role-waiting-msg').classList.remove('hidden');
       }
     }
 
@@ -504,6 +636,8 @@
       if (me.role === 'TRAITOR') {
         faithfulView.classList.add('hidden');
         traitorView.classList.remove('hidden');
+        document.getElementById('submit-murder-btn').disabled = false;
+        document.getElementById('submit-murder-btn').innerText = 'Confirm Murder Target';
 
         const optionsEl = document.getElementById('murder-options');
         optionsEl.innerHTML = '';
@@ -542,13 +676,11 @@
       if (!isHost) return;
       const aliveTraitors = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
       if (aliveTraitors.length > 0 && aliveTraitors.every(p => gameState.nightVotes[p.id] && gameState.players.some(t => t.id === gameState.nightVotes[p.id] && t.alive && t.role === 'FAITHFUL'))) {
-        // Resolve Murder Target
         const targetCounts = {};
         Object.values(gameState.nightVotes).forEach(tId => {
           targetCounts[tId] = (targetCounts[tId] || 0) + 1;
         });
 
-        // Break tie randomly if needed
         let maxVotes = 0;
         let victimId = null;
         Object.entries(targetCounts).forEach(([tId, count]) => {
@@ -575,16 +707,92 @@
       }
 
       if (isHost) {
-        document.getElementById('proceed-roundtable-btn').classList.remove('hidden');
+        document.getElementById('proceed-challenge-btn').classList.remove('hidden');
+        document.getElementById('waiting-challenge-msg').classList.add('hidden');
+      } else {
+        document.getElementById('proceed-challenge-btn').classList.add('hidden');
+        document.getElementById('waiting-challenge-msg').classList.remove('hidden');
+      }
+    }
+
+    // Start Day Challenge
+    function proceedToChallenge() {
+      if (!isHost) return;
+      gameState.currentChallenge = pickRandomChallenge();
+      gameState.challengeCompletedBy = [];
+      gameState.phase = 'CHALLENGE';
+      broadcastState();
+    }
+
+    function rerollChallenge() {
+      if (!isHost) return;
+      gameState.currentChallenge = pickRandomChallenge();
+      gameState.challengeCompletedBy = [];
+      broadcastState();
+    }
+
+    function setupChallengeUI() {
+      const c = gameState.currentChallenge;
+      if (!c) return;
+
+      document.getElementById('challenge-icon').innerText = c.icon;
+      document.getElementById('challenge-title').innerText = c.title;
+      document.getElementById('challenge-desc').innerText = c.desc;
+      document.getElementById('challenge-reward').innerText = `Reward: £${c.reward.toLocaleString()}`;
+      document.getElementById('challenge-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
+
+      const aliveCount = gameState.players.filter(p => p.alive).length;
+      const doneCount = gameState.challengeCompletedBy.length;
+      document.getElementById('challenge-completed-count').innerText = `${doneCount} / ${aliveCount}`;
+
+      const me = gameState.players.find(p => p.id === myId);
+      const completeBtn = document.getElementById('complete-challenge-btn');
+      const deadMsg = document.getElementById('challenge-dead-msg');
+
+      if (!me.alive) {
+        completeBtn.classList.add('hidden');
+        deadMsg.classList.remove('hidden');
+      } else {
+        deadMsg.classList.add('hidden');
+        completeBtn.classList.remove('hidden');
+        if (gameState.challengeCompletedBy.includes(myId)) {
+          completeBtn.disabled = true;
+          completeBtn.className = 'w-full py-3 bg-slate-700 text-emerald-400 font-bold rounded-xl cursor-not-allowed';
+          completeBtn.innerText = '✓ Mission Completed!';
+        } else {
+          completeBtn.disabled = false;
+          completeBtn.className = 'w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition';
+          completeBtn.innerText = 'I Completed the Mission!';
+        }
+      }
+
+      if (isHost) {
+        document.getElementById('host-challenge-controls').classList.remove('hidden');
         document.getElementById('waiting-roundtable-msg').classList.add('hidden');
       } else {
-        document.getElementById('proceed-roundtable-btn').classList.add('hidden');
+        document.getElementById('host-challenge-controls').classList.add('hidden');
         document.getElementById('waiting-roundtable-msg').classList.remove('hidden');
+      }
+    }
+
+    function markChallengeDone() {
+      if (isHost) {
+        if (!gameState.challengeCompletedBy.includes(myId)) {
+          gameState.challengeCompletedBy.push(myId);
+          broadcastState();
+        }
+      } else {
+        hostConn.send({ type: 'CHALLENGE_DONE', playerId: myId });
       }
     }
 
     function proceedToRoundtable() {
       if (!isHost) return;
+      // Add prize pot if at least half of alive players completed the mission
+      const aliveCount = gameState.players.filter(p => p.alive).length;
+      if (gameState.challengeCompletedBy.length >= Math.ceil(aliveCount / 2) && gameState.currentChallenge) {
+        gameState.prizePot += gameState.currentChallenge.reward;
+      }
       gameState.phase = 'ROUNDTABLE';
       gameState.dayVotes = {};
       broadcastState();
@@ -636,7 +844,6 @@
       if (!isHost) return;
       const alivePlayers = gameState.players.filter(p => p.alive);
       if (alivePlayers.length > 0 && alivePlayers.every(p => gameState.dayVotes[p.id] && gameState.players.some(t => t.id === gameState.dayVotes[p.id] && t.alive && t.id !== p.id))) {
-        // Resolve Banishment Target
         const counts = {};
         Object.values(gameState.dayVotes).forEach(tId => {
           counts[tId] = (counts[tId] || 0) + 1;
@@ -656,7 +863,6 @@
 
         gameState.lastBanished = banishedPlayer;
 
-        // Check Victory
         const aliveTraitors = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
         const aliveFaithful = gameState.players.filter(p => p.alive && p.role === 'FAITHFUL');
 
@@ -711,6 +917,7 @@
       const banner = document.getElementById('winner-banner');
       const title = document.getElementById('winner-title');
       const desc = document.getElementById('winner-desc');
+      document.getElementById('final-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
 
       if (gameState.winner === 'FAITHFUL') {
         banner.className = 'p-6 rounded-2xl border border-emerald-500 bg-emerald-950/30 space-y-3';
