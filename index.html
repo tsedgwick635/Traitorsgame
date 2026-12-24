@@ -143,13 +143,23 @@
       <div id="night-faithful-view" class="space-y-4 py-8 hidden">
         <div class="text-4xl animate-pulse">🌙</div>
         <p class="text-slate-300 font-medium">The Faithful are asleep...</p>
-        <p class="text-xs text-slate-500">The Traitors are currently conferring in secret to choose their next victim.</p>
+        <p class="text-xs text-slate-500">The Traitors are currently conferring in secret to choose their next move.</p>
       </div>
 
       <!-- Traitor View (Night 2+) -->
       <div id="night-traitor-view" class="space-y-4 text-left hidden">
-        <p class="text-xs text-red-400 font-semibold uppercase">Traitor Objective: Select a Faithful to Murder</p>
-        <p class="text-[11px] text-slate-400">Note: If a target holds a Shield, their shield will protect them from murder.</p>
+        <!-- Mode Toggle when recruitment is available (2+ initial traitors and a traitor was banished) -->
+        <div id="traitor-mode-toggle" class="grid grid-cols-2 gap-2 hidden">
+          <button id="mode-murder-btn" onclick="setTraitorNightMode('MURDER')" class="py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200">
+            🗡️ Murder a Faithful
+          </button>
+          <button id="mode-recruit-btn" onclick="setTraitorNightMode('RECRUIT')" class="py-2 px-3 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300">
+            🎭 Recruit a Traitor
+          </button>
+        </div>
+
+        <p id="night-action-label" class="text-xs text-red-400 font-semibold uppercase">Traitor Objective: Select a Faithful to Murder</p>
+        <p id="night-action-hint" class="text-[11px] text-slate-400">Note: If a target holds a Shield, their shield will protect them from murder.</p>
         <div id="murder-options" class="space-y-2">
           <!-- Target options injected here -->
         </div>
@@ -262,18 +272,35 @@
         <div class="inline-block px-3 py-1 bg-red-950 border border-red-500/30 rounded-full text-red-300 text-xs font-semibold uppercase tracking-widest mb-1">
           Phase 4: The Round Table
         </div>
-        <h2 class="font-cinzel text-2xl font-bold text-amber-200">Cast Your Vote</h2>
-        <p class="text-slate-400 text-xs">Vote for the player you believe is a Traitor.</p>
+        <h2 id="roundtable-heading" class="font-cinzel text-2xl font-bold text-amber-200">Cast Your Vote</h2>
+        <p id="roundtable-subtext" class="text-slate-400 text-xs">Vote for the player you believe is a Traitor.</p>
         <p id="roundtable-mission-summary" class="text-xs font-semibold text-amber-400 pt-1 hidden"></p>
       </div>
 
-      <div id="roundtable-options" class="space-y-2 text-left">
-        <!-- Banishment voting options -->
+      <!-- Standard Banishment Vote -->
+      <div id="roundtable-standard-box" class="space-y-4">
+        <div id="roundtable-options" class="space-y-2 text-left">
+          <!-- Banishment voting options -->
+        </div>
+        <button id="submit-banish-btn" onclick="submitBanishVote()" class="w-full py-3.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold rounded-xl shadow-lg transition">
+          Cast Banishment Vote
+        </button>
       </div>
 
-      <button id="submit-banish-btn" onclick="submitBanishVote()" class="w-full py-3.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold rounded-xl shadow-lg transition">
-        Cast Banishment Vote
-      </button>
+      <!-- Final 2 Players Choice: Vote Again or End Game -->
+      <div id="roundtable-final-box" class="space-y-3 hidden text-left">
+        <div class="p-4 bg-amber-950/30 border border-amber-500/30 rounded-xl text-xs text-amber-200 space-y-1">
+          <p class="font-bold uppercase tracking-wider text-amber-300">Final Two Decision</p>
+          <p>Both remaining players can choose to <strong>Vote Again</strong> to banish the other, or <strong>End Game (Keep Both)</strong>. If both choose to end the game: any Traitor left wins the pot, or remaining Faithful split it!</p>
+        </div>
+        <button id="final-vote-again-btn" onclick="submitFinalDecision('VOTE_AGAIN')" class="w-full py-3.5 bg-red-700 hover:bg-red-600 text-white font-bold rounded-xl shadow-lg transition">
+          Vote Again (Banish)
+        </button>
+        <button id="final-end-game-btn" onclick="submitFinalDecision('END_GAME')" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition">
+          End Game (Keep Both)
+        </button>
+        <p id="final-choice-status" class="text-xs text-slate-400 text-center italic"></p>
+      </div>
     </section>
 
     <!-- Screen: Banishment Result -->
@@ -286,7 +313,7 @@
         <p class="text-xs uppercase text-slate-400 tracking-wider">Banished Player</p>
         <h3 id="banished-name" class="font-cinzel text-3xl font-black text-amber-300">---</h3>
         <div id="banished-identity" class="p-4 rounded-xl font-bold text-lg border">
-          <!-- Faithful / Traitor reveal -->
+          <!-- Faithful / Traitor reveal or hidden role -->
         </div>
       </div>
 
@@ -303,6 +330,7 @@
         <h2 id="winner-title" class="font-cinzel text-3xl font-black">--- WINS</h2>
         <p id="winner-desc" class="text-sm">All Traitors have been banished!</p>
         <p class="text-amber-400 font-bold text-lg pt-2">Final Prize Pot: <span id="final-pot-display">£0</span></p>
+        <p id="winner-payout-breakdown" class="text-xs text-slate-200 font-semibold"></p>
       </div>
 
       <button onclick="location.reload()" class="w-full py-3.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold rounded-xl transition">
@@ -313,7 +341,7 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 14:52 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 15:02 GMT</span></p>
     </footer>
 
   </main>
@@ -321,465 +349,93 @@
   <script>
     // 50 At-Home Challenges (Easy, Medium, Hard) — only ~half allow sabotage, and Traitors must pull off a task first
     const CHALLENGES = [
-      // --- EASY (1-18) ---
-      {
-        icon: "🔍",
-        difficulty: "Easy",
-        title: "Colour Scavenger Hunt",
-        desc: "Find 3 objects around your home that are gold, yellow, or red and show or describe them within 60 seconds.",
-        canSabotage: true,
-        sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.",
-        reward: 800
-      },
-      {
-        icon: "🗣️",
-        difficulty: "Easy",
-        title: "Tongue Twister Trial",
-        desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🧊",
-        difficulty: "Easy",
-        title: "The Freeze Frame",
-        desc: "Strike a dramatic pose and hold completely still without laughing for 15 seconds.",
-        canSabotage: true,
-        sabotageTask: "Make a subtle funny face or movement to make someone else smile before time runs out.",
-        reward: 800
-      },
-      {
-        icon: "🧦",
-        difficulty: "Easy",
-        title: "Sock Puppet Alibi",
-        desc: "Put a clean sock on your hand and have it state why you are Faithful for 15 seconds.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🅰️",
-        difficulty: "Easy",
-        title: "Letter Rush",
-        desc: "Name 3 foods and 3 animals starting with the first letter of your name in 15 seconds.",
-        canSabotage: true,
-        sabotageTask: "Slip in one word starting with the wrong letter and keep moving without pausing.",
-        reward: 800
-      },
-      {
-        icon: "👀",
-        difficulty: "Easy",
-        title: "No-Blink Stare",
-        desc: "Stare at the camera or a fixed spot without blinking for 20 seconds.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🧤",
-        difficulty: "Easy",
-        title: "One-Handed Task",
-        desc: "Put on a sweater, jacket, or hoodie using only one hand.",
-        canSabotage: true,
-        sabotageTask: "Fumble with one sleeve for at least 5 seconds before putting it on.",
-        reward: 800
-      },
-      {
-        icon: "🎵",
-        difficulty: "Easy",
-        title: "Hum That Tune",
-        desc: "Hum a well-known theme song or nursery rhyme for 15 seconds so others can guess it.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🪙",
-        difficulty: "Easy",
-        title: "Coin Flip Call",
-        desc: "Flip a coin (or pick heads/tails) and call the result before it lands.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🪑",
-        difficulty: "Easy",
-        title: "Quiet Stand-Up",
-        desc: "Stand up from a chair and sit back down as quietly as possible.",
-        canSabotage: true,
-        sabotageTask: "Let out an audible sigh or tap the chair right as you sit down.",
-        reward: 800
-      },
-      {
-        icon: "📖",
-        difficulty: "Easy",
-        title: "Random Page Pick",
-        desc: "Open a book to a random page and read the third sentence aloud clearly.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🖐️",
-        difficulty: "Easy",
-        title: "Finger Count",
-        desc: "Count from 1 to 10 on your fingers in under 10 seconds without skipping numbers.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🥤",
-        difficulty: "Easy",
-        title: "Mug or Cup Fetch",
-        desc: "Bring a mug or cup to your seat and name 3 things you could put in it.",
-        canSabotage: true,
-        sabotageTask: "Suggest putting a ridiculous item (like soup in a colander) with a straight face.",
-        reward: 800
-      },
-      {
-        icon: "😊",
-        difficulty: "Easy",
-        title: "Stone Face",
-        desc: "Keep a completely neutral, expressionless face for 15 seconds while others talk.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "🔤",
-        difficulty: "Easy",
-        title: "Backwards Word",
-        desc: "Spell the word 'CASTLE' backwards out loud in 10 seconds.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "💡",
-        difficulty: "Easy",
-        title: "Light Switch Dash",
-        desc: "Walk to a light switch, turn it on or off, and return in 15 seconds.",
-        canSabotage: true,
-        sabotageTask: "Take a detour or pause for 3 seconds mid-walk to eat up clock time.",
-        reward: 800
-      },
-      {
-        icon: "📌",
-        difficulty: "Easy",
-        title: "Three Household Items",
-        desc: "Gather a pen, a piece of paper, and a spoon in 30 seconds.",
-        canSabotage: false,
-        reward: 800
-      },
-      {
-        icon: "👏",
-        difficulty: "Easy",
-        title: "Rhythm Clap",
-        desc: "Clap a simple 4-beat pattern three times in a row evenly.",
-        canSabotage: false,
-        reward: 800
-      },
-
-      // --- MEDIUM (19-35) ---
-      {
-        icon: "📚",
-        difficulty: "Medium",
-        title: "The Book Stack",
-        desc: "Balance a book on your head while saying 'I am a Faithful player' and stand up once.",
-        canSabotage: true,
-        sabotageTask: "Let the book slide off right after standing up and blame your balance.",
-        reward: 1200
-      },
-      {
-        icon: "✍️",
-        difficulty: "Medium",
-        title: "Blindfolded Castle",
-        desc: "Close your eyes and draw a castle with towers and a door in 30 seconds.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🥄",
-        difficulty: "Medium",
-        title: "Spoon Balance",
-        desc: "Balance a small object (like a sock or coin) on a spoon for 15 seconds.",
-        canSabotage: true,
-        sabotageTask: "Choose a tiny or slippery object that drops before the 15 seconds end.",
-        reward: 1200
-      },
-      {
-        icon: "🎭",
-        difficulty: "Medium",
-        title: "Silent Charades",
-        desc: "Act out brushing your teeth, making tea, or walking a dog without speaking.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "⏱️",
-        difficulty: "Medium",
-        title: "Human Stopwatch",
-        desc: "Close your eyes and call out when you think 15 seconds have passed.",
-        canSabotage: true,
-        sabotageTask: "Call out around 8 seconds or wait past 22 seconds while acting sure.",
-        reward: 1200
-      },
-      {
-        icon: "🧠",
-        difficulty: "Medium",
-        title: "Capital City Sprint",
-        desc: "Name 4 world capital cities in 15 seconds without repeating one.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "📝",
-        difficulty: "Medium",
-        title: "No 'S' Allowed",
-        desc: "Speak for 20 seconds about your favourite food without saying any word with the letter S.",
-        canSabotage: true,
-        sabotageTask: "Say a word containing the letter 'S' smoothly and act as if you didn't.",
-        reward: 1200
-      },
-      {
-        icon: "🎨",
-        difficulty: "Medium",
-        title: "Non-Dominant Hand Draw",
-        desc: "Draw a star and a smiley face using your non-dominant hand in 25 seconds.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🔄",
-        difficulty: "Medium",
-        title: "Countdown from 20",
-        desc: "Count backwards from 20 to 1 at a steady pace without stumbling.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🧩",
-        difficulty: "Medium",
-        title: "Riddle Solver",
-        desc: "Answer this riddle in 20 seconds: 'What has keys that open no locks, space but no room, and you can enter but not go outside?' (A keyboard).",
-        canSabotage: true,
-        sabotageTask: "Propose a wrong answer (like a map or a piano) first to steer others wrong.",
-        reward: 1200
-      },
-      {
-        icon: "📦",
-        difficulty: "Medium",
-        title: "Memory List",
-        desc: "Listen to 4 items named by the host and repeat all 4 back in order.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🏃",
-        difficulty: "Medium",
-        title: "Touch 4 Textures",
-        desc: "Touch something soft, something hard, something metal, and something smooth in 30 seconds.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🗣️",
-        difficulty: "Medium",
-        title: "Whisper Challenge",
-        desc: "Whisper a 6-word sentence clearly enough for teammates to guess.",
-        canSabotage: true,
-        sabotageTask: "Mumble a completely different word so teammates guess the wrong thing.",
-        reward: 1200
-      },
-      {
-        icon: "⚖️",
-        difficulty: "Medium",
-        title: "One-Leg Balance",
-        desc: "Stand on one foot for 20 seconds without touching the floor with the other foot.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🃏",
-        difficulty: "Medium",
-        title: "Two Truths, One Lie",
-        desc: "Share two true facts and one lie about yourself; the group must spot the lie.",
-        canSabotage: true,
-        sabotageTask: "Make your lie sound almost identical to a true fact to trip up guessers.",
-        reward: 1200
-      },
-      {
-        icon: "🔤",
-        difficulty: "Medium",
-        title: "Alphabet Chain",
-        desc: "Say a word for each letter from A to H in 15 seconds.",
-        canSabotage: false,
-        reward: 1200
-      },
-      {
-        icon: "🎯",
-        difficulty: "Medium",
-        title: "Toss & Catch",
-        desc: "Toss a rolled-up pair of socks into the air and catch it 5 times in a row.",
-        canSabotage: false,
-        reward: 1200
-      },
-
-      // --- HARD (36-50) ---
-      {
-        icon: "🔥",
-        difficulty: "Hard",
-        title: "Rapid Alphabet Categories",
-        desc: "Name a fruit, a country, and a sport in alphabetical order (A, B, C) in 12 seconds.",
-        canSabotage: true,
-        sabotageTask: "Put one item out of A-B-C order and keep talking quickly.",
-        reward: 1800
-      },
-      {
-        icon: "⏳",
-        difficulty: "Hard",
-        title: "30-Second Blind Timer",
-        desc: "Close your eyes and count to 30 seconds in your head without looking at a clock.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "🤐",
-        difficulty: "Hard",
-        title: "No Yes, No No",
-        desc: "Answer 4 rapid questions from the group for 25 seconds without saying 'yes' or 'no'.",
-        canSabotage: true,
-        sabotageTask: "Slip 'yes' or 'no' into an answer while speaking fast.",
-        reward: 1800
-      },
-      {
-        icon: "🧱",
-        difficulty: "Hard",
-        title: "5-Item Tower",
-        desc: "Stack 5 small household items on top of each other so they stand for 10 seconds.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "📜",
-        difficulty: "Hard",
-        title: "Double Tongue Twister",
-        desc: "Say 'Peter Piper picked a peck of pickled peppers' twice fast without tripping.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "🧮",
-        difficulty: "Hard",
-        title: "Mental Math Chain",
-        desc: "Start at 15, add 17, subtract 9, multiply by 2, and subtract 6 in 20 seconds (Answer: 34).",
-        canSabotage: true,
-        sabotageTask: "Call out a close-sounding wrong total (like 32 or 36) with full confidence.",
-        reward: 1800
-      },
-      {
-        icon: "🕵️",
-        difficulty: "Hard",
-        title: "Spot the Change",
-        desc: "Look away for 10 seconds while someone changes one visible thing, then name it.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "✍️",
-        difficulty: "Hard",
-        title: "Mirror Writing",
-        desc: "Write your first name backwards from right to left in 20 seconds.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "🎭",
-        difficulty: "Hard",
-        title: "Emotion Switch",
-        desc: "Deliver the exact same sentence ('I found the clue') excitedly, sadly, and angrily in 15 seconds.",
-        canSabotage: true,
-        sabotageTask: "Deliver two of the emotions in almost the same tone to rush the round.",
-        reward: 1800
-      },
-      {
-        icon: "🧭",
-        difficulty: "Hard",
-        title: "Compass Directions",
-        desc: "Name 5 countries in Europe without repeating any in 15 seconds.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "⏱️",
-        difficulty: "Hard",
-        title: "25-Second Freeze & Balance",
-        desc: "Stand on one foot and hold a frozen pose for 25 seconds.",
-        canSabotage: true,
-        sabotageTask: "Lower your raised foot or break your pose before 20 seconds.",
-        reward: 1800
-      },
-      {
-        icon: "🗣️",
-        difficulty: "Hard",
-        title: "No Vowels Starter",
-        desc: "Say 4 words in 15 seconds that have no 'A', 'E', 'I', 'O', or 'U' in their spelling (like 'gym', 'dry', 'fly', 'sky').",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "🎲",
-        difficulty: "Hard",
-        title: "Rapid Clue Chain",
-        desc: "Give 3 one-word clues for 'PENGUIN' without saying 'bird', 'ice', 'cold', or 'waddle'.",
-        canSabotage: true,
-        sabotageTask: "Give an ambiguous clue that leads teammates toward a different animal.",
-        reward: 1800
-      },
-      {
-        icon: "🏃",
-        difficulty: "Hard",
-        title: "Scavenger Sprint (5 Items)",
-        desc: "Bring 5 different items (a book, a spoon, a sock, a pen, and a cup) in 45 seconds.",
-        canSabotage: false,
-        reward: 1800
-      },
-      {
-        icon: "🏆",
-        difficulty: "Hard",
-        title: "Final Castle Recall",
-        desc: "Name 5 things that happened earlier in the game (banishments, murders, or missions) in 20 seconds.",
-        canSabotage: false,
-        reward: 1800
-      }
+      { icon: "🔍", difficulty: "Easy", title: "Colour Scavenger Hunt", desc: "Find 3 objects around your home that are gold, yellow, or red and show or describe them within 60 seconds.", canSabotage: true, sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.", reward: 800 },
+      { icon: "🗣️", difficulty: "Easy", title: "Tongue Twister Trial", desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling.", canSabotage: false, reward: 800 },
+      { icon: "🧊", difficulty: "Easy", title: "The Freeze Frame", desc: "Strike a dramatic pose and hold completely still without laughing for 15 seconds.", canSabotage: true, sabotageTask: "Make a subtle funny face or movement to make someone else smile before time runs out.", reward: 800 },
+      { icon: "🧦", difficulty: "Easy", title: "Sock Puppet Alibi", desc: "Put a clean sock on your hand and have it state why you are Faithful for 15 seconds.", canSabotage: false, reward: 800 },
+      { icon: "🅰️", difficulty: "Easy", title: "Letter Rush", desc: "Name 3 foods and 3 animals starting with the first letter of your name in 15 seconds.", canSabotage: true, sabotageTask: "Slip in one word starting with the wrong letter and keep moving without pausing.", reward: 800 },
+      { icon: "👀", difficulty: "Easy", title: "No-Blink Stare", desc: "Stare at the camera or a fixed spot without blinking for 20 seconds.", canSabotage: false, reward: 800 },
+      { icon: "🧤", difficulty: "Easy", title: "One-Handed Task", desc: "Put on a sweater, jacket, or hoodie using only one hand.", canSabotage: true, sabotageTask: "Fumble with one sleeve for at least 5 seconds before putting it on.", reward: 800 },
+      { icon: "🎵", difficulty: "Easy", title: "Hum That Tune", desc: "Hum a well-known theme song or nursery rhyme for 15 seconds so others can guess it.", canSabotage: false, reward: 800 },
+      { icon: "🪙", difficulty: "Easy", title: "Coin Flip Call", desc: "Flip a coin (or pick heads/tails) and call the result before it lands.", canSabotage: false, reward: 800 },
+      { icon: "🪑", difficulty: "Easy", title: "Quiet Stand-Up", desc: "Stand up from a chair and sit back down as quietly as possible.", canSabotage: true, sabotageTask: "Let out an audible sigh or tap the chair right as you sit down.", reward: 800 },
+      { icon: "📖", difficulty: "Easy", title: "Random Page Pick", desc: "Open a book to a random page and read the third sentence aloud clearly.", canSabotage: false, reward: 800 },
+      { icon: "🖐️", difficulty: "Easy", title: "Finger Count", desc: "Count from 1 to 10 on your fingers in under 10 seconds without skipping numbers.", canSabotage: false, reward: 800 },
+      { icon: "🥤", difficulty: "Easy", title: "Mug or Cup Fetch", desc: "Bring a mug or cup to your seat and name 3 things you could put in it.", canSabotage: true, sabotageTask: "Suggest putting a ridiculous item (like soup in a colander) with a straight face.", reward: 800 },
+      { icon: "😊", difficulty: "Easy", title: "Stone Face", desc: "Keep a completely neutral, expressionless face for 15 seconds while others talk.", canSabotage: false, reward: 800 },
+      { icon: "🔤", difficulty: "Easy", title: "Backwards Word", desc: "Spell the word 'CASTLE' backwards out loud in 10 seconds.", canSabotage: false, reward: 800 },
+      { icon: "💡", difficulty: "Easy", title: "Light Switch Dash", desc: "Walk to a light switch, turn it on or off, and return in 15 seconds.", canSabotage: true, sabotageTask: "Take a detour or pause for 3 seconds mid-walk to eat up clock time.", reward: 800 },
+      { icon: "📌", difficulty: "Easy", title: "Three Household Items", desc: "Gather a pen, a piece of paper, and a spoon in 30 seconds.", canSabotage: false, reward: 800 },
+      { icon: "👏", difficulty: "Easy", title: "Rhythm Clap", desc: "Clap a simple 4-beat pattern three times in a row evenly.", canSabotage: false, reward: 800 },
+      { icon: "📚", difficulty: "Medium", title: "The Book Stack", desc: "Balance a book on your head while saying 'I am a Faithful player' and stand up once.", canSabotage: true, sabotageTask: "Let the book slide off right after standing up and blame your balance.", reward: 1200 },
+      { icon: "✍️", difficulty: "Medium", title: "Blindfolded Castle", desc: "Close your eyes and draw a castle with towers and a door in 30 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🥄", difficulty: "Medium", title: "Spoon Balance", desc: "Balance a small object (like a sock or coin) on a spoon for 15 seconds.", canSabotage: true, sabotageTask: "Choose a tiny or slippery object that drops before the 15 seconds end.", reward: 1200 },
+      { icon: "🎭", difficulty: "Medium", title: "Silent Charades", desc: "Act out brushing your teeth, making tea, or walking a dog without speaking.", canSabotage: false, reward: 1200 },
+      { icon: "⏱️", difficulty: "Medium", title: "Human Stopwatch", desc: "Close your eyes and call out when you think 15 seconds have passed.", canSabotage: true, sabotageTask: "Call out around 8 seconds or wait past 22 seconds while acting sure.", reward: 1200 },
+      { icon: "🧠", difficulty: "Medium", title: "Capital City Sprint", desc: "Name 4 world capital cities in 15 seconds without repeating one.", canSabotage: false, reward: 1200 },
+      { icon: "📝", difficulty: "Medium", title: "No 'S' Allowed", desc: "Speak for 20 seconds about your favourite food without saying any word with the letter S.", canSabotage: true, sabotageTask: "Say a word containing the letter 'S' smoothly and act as if you didn't.", reward: 1200 },
+      { icon: "🎨", difficulty: "Medium", title: "Non-Dominant Hand Draw", desc: "Draw a star and a smiley face using your non-dominant hand in 25 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🔄", difficulty: "Medium", title: "Countdown from 20", desc: "Count backwards from 20 to 1 at a steady pace without stumbling.", canSabotage: false, reward: 1200 },
+      { icon: "🧩", difficulty: "Medium", title: "Riddle Solver", desc: "Answer this riddle in 20 seconds: 'What has keys that open no locks, space but no room, and you can enter but not go outside?' (A keyboard).", canSabotage: true, sabotageTask: "Propose a wrong answer (like a map or a piano) first to steer others wrong.", reward: 1200 },
+      { icon: "📦", difficulty: "Medium", title: "Memory List", desc: "Listen to 4 items named by the host and repeat all 4 back in order.", canSabotage: false, reward: 1200 },
+      { icon: "🏃", difficulty: "Medium", title: "Touch 4 Textures", desc: "Touch something soft, something hard, something metal, and something smooth in 30 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🗣️", difficulty: "Medium", title: "Whisper Challenge", desc: "Whisper a 6-word sentence clearly enough for teammates to guess.", canSabotage: true, sabotageTask: "Mumble a completely different word so teammates guess the wrong thing.", reward: 1200 },
+      { icon: "⚖️", difficulty: "Medium", title: "One-Leg Balance", desc: "Stand on one foot for 20 seconds without touching the floor with the other foot.", canSabotage: false, reward: 1200 },
+      { icon: "🃏", difficulty: "Medium", title: "Two Truths, One Lie", desc: "Share two true facts and one lie about yourself; the group must spot the lie.", canSabotage: true, sabotageTask: "Make your lie sound almost identical to a true fact to trip up guessers.", reward: 1200 },
+      { icon: "🔤", difficulty: "Medium", title: "Alphabet Chain", desc: "Say a word for each letter from A to H in 15 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🎯", difficulty: "Medium", title: "Toss & Catch", desc: "Toss a rolled-up pair of socks into the air and catch it 5 times in a row.", canSabotage: false, reward: 1200 },
+      { icon: "🔥", difficulty: "Hard", title: "Rapid Alphabet Categories", desc: "Name a fruit, a country, and a sport in alphabetical order (A, B, C) in 12 seconds.", canSabotage: true, sabotageTask: "Put one item out of A-B-C order and keep talking quickly.", reward: 1800 },
+      { icon: "⏳", difficulty: "Hard", title: "30-Second Blind Timer", desc: "Close your eyes and count to 30 seconds in your head without looking at a clock.", canSabotage: false, reward: 1800 },
+      { icon: "🤐", difficulty: "Hard", title: "No Yes, No No", desc: "Answer 4 rapid questions from the group for 25 seconds without saying 'yes' or 'no'.", canSabotage: true, sabotageTask: "Slip 'yes' or 'no' into an answer while speaking fast.", reward: 1800 },
+      { icon: "🧱", difficulty: "Hard", title: "5-Item Tower", desc: "Stack 5 small household items on top of each other so they stand for 10 seconds.", canSabotage: false, reward: 1800 },
+      { icon: "📜", difficulty: "Hard", title: "Double Tongue Twister", desc: "Say 'Peter Piper picked a peck of pickled peppers' twice fast without tripping.", canSabotage: false, reward: 1800 },
+      { icon: "🧮", difficulty: "Hard", title: "Mental Math Chain", desc: "Start at 15, add 17, subtract 9, multiply by 2, and subtract 6 in 20 seconds (Answer: 34).", canSabotage: true, sabotageTask: "Call out a close-sounding wrong total (like 32 or 36) with full confidence.", reward: 1800 },
+      { icon: "🕵️", difficulty: "Hard", title: "Spot the Change", desc: "Look away for 10 seconds while someone changes one visible thing, then name it.", canSabotage: false, reward: 1800 },
+      { icon: "✍️", difficulty: "Hard", title: "Mirror Writing", desc: "Write your first name backwards from right to left in 20 seconds.", canSabotage: false, reward: 1800 },
+      { icon: "🎭", difficulty: "Hard", title: "Emotion Switch", desc: "Deliver the exact same sentence ('I found the clue') excitedly, sadly, and angrily in 15 seconds.", canSabotage: true, sabotageTask: "Deliver two of the emotions in almost the same tone to rush the round.", reward: 1800 },
+      { icon: "🧭", difficulty: "Hard", title: "Compass Directions", desc: "Name 5 countries in Europe without repeating any in 15 seconds.", canSabotage: false, reward: 1800 },
+      { icon: "⏱️", difficulty: "Hard", title: "25-Second Freeze & Balance", desc: "Stand on one foot and hold a frozen pose for 25 seconds.", canSabotage: true, sabotageTask: "Lower your raised foot or break your pose before 20 seconds.", reward: 1800 },
+      { icon: "🗣️", difficulty: "Hard", title: "No Vowels Starter", desc: "Say 4 words in 15 seconds that have no 'A', 'E', 'I', 'O', or 'U' in their spelling (like 'gym', 'dry', 'fly', 'sky').", canSabotage: false, reward: 1800 },
+      { icon: "🎲", difficulty: "Hard", title: "Rapid Clue Chain", desc: "Give 3 one-word clues for 'PENGUIN' without saying 'bird', 'ice', 'cold', or 'waddle'.", canSabotage: true, sabotageTask: "Give an ambiguous clue that leads teammates toward a different animal.", reward: 1800 },
+      { icon: "🏃", difficulty: "Hard", title: "Scavenger Sprint (5 Items)", desc: "Bring 5 different items (a book, a spoon, a sock, a pen, and a cup) in 45 seconds.", canSabotage: false, reward: 1800 },
+      { icon: "🏆", difficulty: "Hard", title: "Final Castle Recall", desc: "Name 5 things that happened earlier in the game (banishments, murders, or missions) in 20 seconds.", canSabotage: false, reward: 1800 }
     ];
 
-    // App State
     let peer = null;
     let myId = '';
     let myName = '';
     let isHost = false;
     let roomCode = '';
-    let connections = {}; // host only
-    let hostConn = null; // client only
+    let connections = {};
+    let hostConn = null;
 
     let gameState = {
-      phase: 'LOBBY', // LOBBY, ROLE, NIGHT, BREAKFAST, CHALLENGE, ROUNDTABLE, BANISHMENT, GAMEOVER
+      phase: 'LOBBY',
       nightCount: 1,
-      players: [], // { id, name, isHost, alive, role, hasShield }
-      nightVotes: {}, // { traitorId: targetId }
-      dayVotes: {}, // { voterId: targetId }
-      lastMurdered: null, // { name, shieldedBlocked, firstNightPeaceful } or null
+      initialTraitorCount: 1,
+      recruitmentAvailable: false,
+      players: [],
+      nightVotes: {}, // { traitorId: { action: 'MURDER' | 'RECRUIT', targetId } }
+      dayVotes: {},
+      finalChoices: {},
+      lastMurdered: null,
       lastBanished: null,
+      lastBanishedRoleHidden: false,
       winner: null,
       prizePot: 0,
       currentChallenge: null,
       usedChallengeIndices: [],
-      challengeCompletedBy: [], // array of playerIds
-      challengeSabotageTaskDoneBy: [], // array of traitorIds who completed their sabotage task
-      challengeSabotagedBy: [], // array of traitorIds who executed sabotage
-      shieldsAvailable: 0, // 1 or 2 per challenge
-      shieldsClaimedBy: [], // array of playerIds
+      challengeCompletedBy: [],
+      challengeSabotageTaskDoneBy: [],
+      challengeSabotagedBy: [],
+      shieldsAvailable: 0,
+      shieldsClaimedBy: [],
       lastMissionSummary: ''
     };
 
     let selectedTarget = null;
+    let traitorNightMode = 'MURDER'; // 'MURDER' or 'RECRUIT'
 
-    // Helper: Show specific screen
     function showScreen(screenId) {
       const screens = ['welcome', 'lobby', 'role', 'night', 'breakfast', 'challenge', 'roundtable', 'banishment', 'gameover'];
       screens.forEach(s => {
@@ -788,7 +444,6 @@
       document.getElementById(`screen-${screenId}`).classList.remove('hidden');
     }
 
-    // Helper: Generate 4-letter Room Code
     function generateCode() {
       const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       let res = '';
@@ -796,7 +451,6 @@
       return res;
     }
 
-    // Helper: Pick a random unused challenge
     function pickRandomChallenge() {
       if (gameState.usedChallengeIndices.length >= CHALLENGES.length) {
         gameState.usedChallengeIndices = [];
@@ -807,25 +461,19 @@
       return CHALLENGES[chosenIdx];
     }
 
-    // Helper: Determine 1 or 2 shields for a challenge based on alive player count
     function getChallengeShieldLimit() {
       const aliveCount = gameState.players.filter(p => p.alive).length;
       return aliveCount >= 5 ? 2 : 1;
     }
 
-    // 1. Host Creates Room
     function createRoom() {
       const nameInput = document.getElementById('player-name-input').value.trim();
-      if (!nameInput) {
-        showError('Please enter your name.');
-        return;
-      }
+      if (!nameInput) return showError('Please enter your name.');
       myName = nameInput;
       isHost = true;
       roomCode = generateCode();
 
       peer = new Peer(`traitors-${roomCode}`);
-
       peer.on('open', (id) => {
         myId = id;
         gameState.players.push({ id: myId, name: myName, isHost: true, alive: true, role: null, hasShield: false });
@@ -833,24 +481,17 @@
         updateLobbyUI();
         showScreen('lobby');
       });
-
       peer.on('error', (err) => {
-        if (err.type === 'unavailable-id') {
-          createRoom();
-        } else {
-          showError('Connection error. Try again.');
-        }
+        if (err.type === 'unavailable-id') createRoom();
+        else showError('Connection error. Try again.');
       });
     }
 
-    // 2. Client Joins Room
     function joinRoom() {
       const nameInput = document.getElementById('player-name-input').value.trim();
       const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
-
       if (!nameInput || !codeInput || codeInput.length !== 4) {
-        showError('Enter a valid name and 4-letter room code.');
-        return;
+        return showError('Enter a valid name and 4-letter room code.');
       }
 
       myName = nameInput;
@@ -858,28 +499,17 @@
       isHost = false;
 
       peer = new Peer();
-
       peer.on('open', (id) => {
         myId = id;
         hostConn = peer.connect(`traitors-${roomCode}`);
-
-        hostConn.on('open', () => {
-          hostConn.send({ type: 'JOIN', name: myName, id: myId });
-        });
-
-        hostConn.on('data', (data) => {
-          handleClientMessage(data);
-        });
-
+        hostConn.on('open', () => hostConn.send({ type: 'JOIN', name: myName, id: myId }));
+        hostConn.on('data', (data) => handleClientMessage(data));
         hostConn.on('close', () => {
           alert('Disconnected from Host.');
           location.reload();
         });
       });
-
-      peer.on('error', () => {
-        showError('Could not find room code. Check and try again.');
-      });
+      peer.on('error', () => showError('Could not find room code. Check and try again.'));
     }
 
     function showError(msg) {
@@ -888,12 +518,9 @@
       errEl.classList.remove('hidden');
     }
 
-    // Host Peer Handlers
     function setupHostHandlers() {
       peer.on('connection', (conn) => {
-        conn.on('data', (data) => {
-          handleHostMessage(conn, data);
-        });
+        conn.on('data', (data) => handleHostMessage(conn, data));
         conn.on('close', () => {
           gameState.players = gameState.players.filter(p => p.id !== conn.peer);
           broadcastState();
@@ -902,7 +529,6 @@
       });
     }
 
-    // Host processes incoming messages
     function handleHostMessage(conn, data) {
       if (data.type === 'JOIN') {
         if (gameState.phase !== 'LOBBY') {
@@ -918,7 +544,7 @@
         processShieldClaim(data.playerId);
       } else if (data.type === 'NIGHT_VOTE') {
         if (gameState.nightCount <= 1) return;
-        gameState.nightVotes[data.voterId] = data.targetId;
+        gameState.nightVotes[data.voterId] = { action: data.action || 'MURDER', targetId: data.targetId };
         checkNightVotesComplete();
       } else if (data.type === 'CHALLENGE_DONE') {
         if (!gameState.challengeCompletedBy.includes(data.playerId)) {
@@ -932,6 +558,8 @@
       } else if (data.type === 'BANISH_VOTE') {
         gameState.dayVotes[data.voterId] = data.targetId;
         checkDayVotesComplete();
+      } else if (data.type === 'FINAL_DECISION') {
+        processFinalDecision(data.playerId, data.choice);
       }
     }
 
@@ -951,7 +579,7 @@
       if (!gameState.currentChallenge || !gameState.currentChallenge.canSabotage) return;
       const player = gameState.players.find(p => p.id === playerId);
       if (!player || !player.alive || player.role !== 'TRAITOR') return;
-      if (!gameState.challengeSabotageTaskDoneBy.includes(playerId)) return; // Must pull off task first
+      if (!gameState.challengeSabotageTaskDoneBy.includes(playerId)) return;
       if (!gameState.challengeSabotagedBy.includes(playerId)) {
         gameState.challengeSabotagedBy.push(playerId);
         broadcastState();
@@ -969,7 +597,6 @@
       broadcastState();
     }
 
-    // Client processes incoming state
     function handleClientMessage(data) {
       if (data.type === 'STATE_UPDATE') {
         gameState = data.state;
@@ -981,13 +608,10 @@
     }
 
     function broadcastState() {
-      Object.values(connections).forEach(conn => {
-        conn.send({ type: 'STATE_UPDATE', state: gameState });
-      });
+      Object.values(connections).forEach(conn => conn.send({ type: 'STATE_UPDATE', state: gameState }));
       syncUI();
     }
 
-    // Update persistent running prize pot and shield indicator
     function updateStatusBar() {
       document.getElementById('running-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
       const me = gameState.players.find(p => p.id === myId);
@@ -1001,37 +625,18 @@
       }
     }
 
-    // UI State Synchronization
     function syncUI() {
       updateStatusBar();
-      if (gameState.phase === 'LOBBY') {
-        updateLobbyUI();
-        showScreen('lobby');
-      } else if (gameState.phase === 'ROLE') {
-        setupRoleUI();
-        showScreen('role');
-      } else if (gameState.phase === 'NIGHT') {
-        setupNightUI();
-        showScreen('night');
-      } else if (gameState.phase === 'BREAKFAST') {
-        setupBreakfastUI();
-        showScreen('breakfast');
-      } else if (gameState.phase === 'CHALLENGE') {
-        setupChallengeUI();
-        showScreen('challenge');
-      } else if (gameState.phase === 'ROUNDTABLE') {
-        setupRoundtableUI();
-        showScreen('roundtable');
-      } else if (gameState.phase === 'BANISHMENT') {
-        setupBanishmentUI();
-        showScreen('banishment');
-      } else if (gameState.phase === 'GAMEOVER') {
-        setupGameOverUI();
-        showScreen('gameover');
-      }
+      if (gameState.phase === 'LOBBY') { updateLobbyUI(); showScreen('lobby'); }
+      else if (gameState.phase === 'ROLE') { setupRoleUI(); showScreen('role'); }
+      else if (gameState.phase === 'NIGHT') { setupNightUI(); showScreen('night'); }
+      else if (gameState.phase === 'BREAKFAST') { setupBreakfastUI(); showScreen('breakfast'); }
+      else if (gameState.phase === 'CHALLENGE') { setupChallengeUI(); showScreen('challenge'); }
+      else if (gameState.phase === 'ROUNDTABLE') { setupRoundtableUI(); showScreen('roundtable'); }
+      else if (gameState.phase === 'BANISHMENT') { setupBanishmentUI(); showScreen('banishment'); }
+      else if (gameState.phase === 'GAMEOVER') { setupGameOverUI(); showScreen('gameover'); }
     }
 
-    // Lobby UI Update
     function updateLobbyUI() {
       document.getElementById('display-room-code').innerText = roomCode;
       document.getElementById('player-count').innerText = `${gameState.players.length}`;
@@ -1064,10 +669,8 @@
       }
     }
 
-    // Game Logic: Host Starts Game
     function startGame() {
       if (!isHost || gameState.players.length < 3) return;
-
       const playerCount = gameState.players.length;
       const traitorCount = playerCount >= 6 ? 2 : 1;
       const shuffledPlayers = [...gameState.players];
@@ -1084,15 +687,18 @@
         p.hasShield = false;
       });
 
+      gameState.initialTraitorCount = traitorCount;
+      gameState.recruitmentAvailable = false;
       gameState.nightCount = 1;
       gameState.prizePot = 0;
       gameState.usedChallengeIndices = [];
       gameState.lastMissionSummary = '';
+      gameState.lastBanishedRoleHidden = false;
+      gameState.finalChoices = {};
       gameState.phase = 'ROLE';
       broadcastState();
     }
 
-    // Role Screen
     function setupRoleUI() {
       const me = gameState.players.find(p => p.id === myId);
       const roleTitle = document.getElementById('role-title');
@@ -1127,10 +733,13 @@
       }
     }
 
-    // Night Phase Setup
+    function setTraitorNightMode(mode) {
+      traitorNightMode = mode;
+      renderNightTargetList();
+    }
+
     function setupNightUI() {
       document.getElementById('night-phase-number').innerText = gameState.nightCount || 1;
-
       const firstNotice = document.getElementById('night-first-notice');
       const faithfulView = document.getElementById('night-faithful-view');
       const traitorView = document.getElementById('night-traitor-view');
@@ -1139,7 +748,6 @@
         firstNotice.classList.remove('hidden');
         faithfulView.classList.add('hidden');
         traitorView.classList.add('hidden');
-
         if (isHost) {
           document.getElementById('host-first-night-btn').classList.remove('hidden');
           document.getElementById('client-first-night-msg').classList.add('hidden');
@@ -1151,7 +759,6 @@
       }
 
       firstNotice.classList.add('hidden');
-
       const me = gameState.players.find(p => p.id === myId);
       if (!me.alive) {
         faithfulView.classList.remove('hidden');
@@ -1163,85 +770,138 @@
         faithfulView.classList.add('hidden');
         traitorView.classList.remove('hidden');
         document.getElementById('submit-murder-btn').disabled = false;
-        document.getElementById('submit-murder-btn').innerText = 'Confirm Murder Target';
 
-        const optionsEl = document.getElementById('murder-options');
-        optionsEl.innerHTML = '';
-        selectedTarget = null;
+        const toggleEl = document.getElementById('traitor-mode-toggle');
+        const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
+        if (canRecruit) {
+          toggleEl.classList.remove('hidden');
+        } else {
+          traitorNightMode = 'MURDER';
+          toggleEl.classList.add('hidden');
+        }
 
-        gameState.players.filter(p => p.alive && p.role === 'FAITHFUL').forEach(p => {
-          const btn = document.createElement('button');
-          btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-red-500 transition';
-          btn.onclick = () => {
-            selectedTarget = p.id;
-            Array.from(optionsEl.children).forEach(c => c.classList.remove('border-red-500', 'bg-red-950/40'));
-            btn.classList.add('border-red-500', 'bg-red-950/40');
-          };
-          btn.innerHTML = `<span>${p.name}</span><span class="text-xs text-slate-500">Faithful</span>`;
-          optionsEl.appendChild(btn);
-        });
+        renderNightTargetList();
       } else {
         faithfulView.classList.remove('hidden');
         traitorView.classList.add('hidden');
       }
     }
 
+    function renderNightTargetList() {
+      const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
+      const modeMurderBtn = document.getElementById('mode-murder-btn');
+      const modeRecruitBtn = document.getElementById('mode-recruit-btn');
+      const labelEl = document.getElementById('night-action-label');
+      const hintEl = document.getElementById('night-action-hint');
+      const submitBtn = document.getElementById('submit-murder-btn');
+
+      if (canRecruit && traitorNightMode === 'RECRUIT') {
+        modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300';
+        modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-amber-950/60 border-amber-400 text-amber-200';
+        labelEl.innerText = 'Traitor Recruitment: Select a Faithful to Recruit';
+        hintEl.innerText = 'Recruiting converts this Faithful into a Traitor instead of murdering them.';
+        submitBtn.innerText = 'Confirm Traitor Recruitment';
+      } else {
+        traitorNightMode = 'MURDER';
+        modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200';
+        modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300';
+        labelEl.innerText = 'Traitor Objective: Select a Faithful to Murder';
+        hintEl.innerText = 'Note: If a target holds a Shield, their shield will protect them from murder.';
+        submitBtn.innerText = 'Confirm Murder Target';
+      }
+
+      const optionsEl = document.getElementById('murder-options');
+      optionsEl.innerHTML = '';
+      selectedTarget = null;
+
+      gameState.players.filter(p => p.alive && p.role === 'FAITHFUL').forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-red-500 transition';
+        btn.onclick = () => {
+          selectedTarget = p.id;
+          Array.from(optionsEl.children).forEach(c => c.classList.remove('border-red-500', 'bg-red-950/40', 'border-amber-400', 'bg-amber-950/40'));
+          btn.classList.add(traitorNightMode === 'RECRUIT' ? 'border-amber-400' : 'border-red-500', traitorNightMode === 'RECRUIT' ? 'bg-amber-950/40' : 'bg-red-950/40');
+        };
+        btn.innerHTML = `<span>${p.name}</span><span class="text-xs text-slate-500">Faithful</span>`;
+        optionsEl.appendChild(btn);
+      });
+    }
+
     function completeFirstNight() {
       if (!isHost) return;
-      gameState.lastMurdered = { name: '', shieldedBlocked: false, firstNightPeaceful: true };
+      gameState.lastMurdered = { name: '', shieldedBlocked: false, firstNightPeaceful: true, recruited: false };
       gameState.phase = 'BREAKFAST';
       broadcastState();
     }
 
     function submitMurderVote() {
-      if (!selectedTarget) return alert('Select a victim first!');
+      if (!selectedTarget) return alert('Select a target first!');
+      const action = (gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && traitorNightMode === 'RECRUIT') ? 'RECRUIT' : 'MURDER';
       if (isHost) {
-        gameState.nightVotes[myId] = selectedTarget;
+        gameState.nightVotes[myId] = { action, targetId: selectedTarget };
         checkNightVotesComplete();
       } else {
-        hostConn.send({ type: 'NIGHT_VOTE', voterId: myId, targetId: selectedTarget });
+        hostConn.send({ type: 'NIGHT_VOTE', voterId: myId, action, targetId: selectedTarget });
       }
       document.getElementById('submit-murder-btn').disabled = true;
-      document.getElementById('submit-murder-btn').innerText = 'Vote Submitted';
+      document.getElementById('submit-murder-btn').innerText = 'Choice Submitted';
     }
 
     function checkNightVotesComplete() {
       if (!isHost) return;
       const aliveTraitors = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
-      if (aliveTraitors.length > 0 && aliveTraitors.every(p => gameState.nightVotes[p.id] && gameState.players.some(t => t.id === gameState.nightVotes[p.id] && t.alive && t.role === 'FAITHFUL'))) {
-        const targetCounts = {};
-        Object.values(gameState.nightVotes).forEach(tId => {
-          targetCounts[tId] = (targetCounts[tId] || 0) + 1;
+      if (aliveTraitors.length > 0 && aliveTraitors.every(p => {
+        const v = gameState.nightVotes[p.id];
+        return v && gameState.players.some(t => t.id === v.targetId && t.alive && t.role === 'FAITHFUL');
+      })) {
+        const voteCounts = {};
+        Object.values(gameState.nightVotes).forEach(v => {
+          const key = `${v.action}:${v.targetId}`;
+          voteCounts[key] = (voteCounts[key] || 0) + 1;
         });
 
-        let maxVotes = 0;
-        let victimId = null;
-        Object.entries(targetCounts).forEach(([tId, count]) => {
-          if (count > maxVotes) {
-            maxVotes = count;
-            victimId = tId;
+        let maxCount = 0;
+        let winningKey = null;
+        Object.entries(voteCounts).forEach(([key, count]) => {
+          if (count > maxCount) {
+            maxCount = count;
+            winningKey = key;
           }
         });
 
-        const victim = gameState.players.find(p => p.id === victimId);
-        if (victim) {
-          if (victim.hasShield) {
-            victim.hasShield = false;
-            gameState.lastMurdered = { name: victim.name, shieldedBlocked: true, firstNightPeaceful: false };
+        const [action, targetId] = winningKey.split(':');
+        const target = gameState.players.find(p => p.id === targetId);
+
+        if (target) {
+          if (action === 'RECRUIT' && gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2) {
+            target.role = 'TRAITOR';
+            target.hasShield = false;
+            gameState.recruitmentAvailable = false;
+            gameState.lastMurdered = { name: target.name, shieldedBlocked: false, firstNightPeaceful: false, recruited: true };
+          } else if (target.hasShield) {
+            target.hasShield = false;
+            gameState.lastMurdered = { name: target.name, shieldedBlocked: true, firstNightPeaceful: false, recruited: false };
           } else {
-            victim.alive = false;
-            gameState.lastMurdered = { name: victim.name, shieldedBlocked: false, firstNightPeaceful: false };
+            target.alive = false;
+            gameState.lastMurdered = { name: target.name, shieldedBlocked: false, firstNightPeaceful: false, recruited: false };
           }
         }
 
         gameState.players.forEach(p => { p.hasShield = false; });
 
-        gameState.phase = 'BREAKFAST';
+        const aliveTraitorsAfter = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
+        const aliveFaithfulAfter = gameState.players.filter(p => p.alive && p.role === 'FAITHFUL');
+
+        if (aliveTraitorsAfter.length >= aliveFaithfulAfter.length && aliveTraitorsAfter.length > 0) {
+          gameState.winner = 'TRAITORS';
+          gameState.phase = 'GAMEOVER';
+        } else {
+          gameState.phase = 'BREAKFAST';
+        }
         broadcastState();
       }
     }
 
-    // Breakfast UI
     function setupBreakfastUI() {
       const iconEl = document.getElementById('breakfast-icon');
       const victimName = document.getElementById('murder-victim-name');
@@ -1253,6 +913,11 @@
           victimName.innerText = 'A QUIET FIRST NIGHT';
           victimName.className = 'font-cinzel text-2xl font-bold text-amber-300';
           victimDesc.innerText = 'No one was murdered on the first night. Everyone arrives safely at breakfast—and the first mission awaits!';
+        } else if (gameState.lastMurdered.recruited) {
+          iconEl.innerText = '🎭';
+          victimName.innerText = 'A NEW TRAITOR RECRUITED';
+          victimName.className = 'font-cinzel text-2xl font-bold text-amber-300';
+          victimDesc.innerText = 'Instead of a murder in the night, a player accepted a secret recruitment into the Traitors.';
         } else if (gameState.lastMurdered.shieldedBlocked) {
           iconEl.innerText = '🛡️';
           victimName.innerText = 'SAFE AT BREAKFAST!';
@@ -1275,7 +940,6 @@
       }
     }
 
-    // Start Day Challenge
     function proceedToChallenge() {
       if (!isHost) return;
       gameState.players.forEach(p => { p.hasShield = false; });
@@ -1373,7 +1037,6 @@
       const taskBtn = document.getElementById('complete-sabotage-task-btn');
       const sabBtn = document.getElementById('sabotage-btn');
 
-      // Sabotage box only appears on eligible challenges for alive Traitors
       if (me.alive && me.role === 'TRAITOR' && c.canSabotage) {
         sabBox.classList.remove('hidden');
         document.getElementById('challenge-sabotage-task').innerText = c.sabotageTask;
@@ -1435,11 +1098,8 @@
     }
 
     function claimShield() {
-      if (isHost) {
-        processShieldClaim(myId);
-      } else {
-        hostConn.send({ type: 'CLAIM_SHIELD', playerId: myId });
-      }
+      if (isHost) processShieldClaim(myId);
+      else hostConn.send({ type: 'CLAIM_SHIELD', playerId: myId });
     }
 
     function markChallengeDone() {
@@ -1454,19 +1114,13 @@
     }
 
     function completeSabotageTask() {
-      if (isHost) {
-        processSabotageTaskDone(myId);
-      } else {
-        hostConn.send({ type: 'SABOTAGE_TASK_DONE', playerId: myId });
-      }
+      if (isHost) processSabotageTaskDone(myId);
+      else hostConn.send({ type: 'SABOTAGE_TASK_DONE', playerId: myId });
     }
 
     function triggerSabotage() {
-      if (isHost) {
-        processSabotageExecute(myId);
-      } else {
-        hostConn.send({ type: 'CHALLENGE_SABOTAGE', playerId: myId });
-      }
+      if (isHost) processSabotageExecute(myId);
+      else hostConn.send({ type: 'CHALLENGE_SABOTAGE', playerId: myId });
     }
 
     function proceedToRoundtable() {
@@ -1490,12 +1144,15 @@
 
       gameState.phase = 'ROUNDTABLE';
       gameState.dayVotes = {};
+      gameState.finalChoices = {};
       broadcastState();
     }
 
-    // Roundtable UI
     function setupRoundtableUI() {
       const me = gameState.players.find(p => p.id === myId);
+      const alivePlayers = gameState.players.filter(p => p.alive);
+      const isFinalTwo = alivePlayers.length === 2;
+
       const summaryEl = document.getElementById('roundtable-mission-summary');
       if (gameState.lastMissionSummary) {
         summaryEl.innerText = gameState.lastMissionSummary;
@@ -1504,21 +1161,62 @@
         summaryEl.classList.add('hidden');
       }
 
-      const optionsEl = document.getElementById('roundtable-options');
-      optionsEl.innerHTML = '';
-      selectedTarget = null;
+      const standardBox = document.getElementById('roundtable-standard-box');
+      const finalBox = document.getElementById('roundtable-final-box');
+      const headingEl = document.getElementById('roundtable-heading');
+      const subtextEl = document.getElementById('roundtable-subtext');
 
       if (!me.alive) {
-        optionsEl.innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">You have been murdered and can no longer vote.</p>';
+        standardBox.classList.remove('hidden');
+        finalBox.classList.add('hidden');
+        document.getElementById('roundtable-options').innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">You have been eliminated and can no longer vote.</p>';
         document.getElementById('submit-banish-btn').classList.add('hidden');
         return;
       }
+
+      if (isFinalTwo) {
+        standardBox.classList.add('hidden');
+        finalBox.classList.remove('hidden');
+        headingEl.innerText = 'Final Round Table';
+        subtextEl.innerText = 'Two players remain. Choose whether to vote again or end the game and keep both.';
+
+        const myChoice = gameState.finalChoices[myId];
+        const voteAgainBtn = document.getElementById('final-vote-again-btn');
+        const endGameBtn = document.getElementById('final-end-game-btn');
+        const statusEl = document.getElementById('final-choice-status');
+
+        if (myChoice) {
+          voteAgainBtn.disabled = true;
+          endGameBtn.disabled = true;
+          voteAgainBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          endGameBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          statusEl.innerText = `You chose: ${myChoice === 'VOTE_AGAIN' ? 'Vote Again (Banish)' : 'End Game (Keep Both)'}. Waiting for the other player...`;
+        } else {
+          voteAgainBtn.disabled = false;
+          endGameBtn.disabled = false;
+          voteAgainBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          endGameBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          statusEl.innerText = '';
+        }
+        return;
+      }
+
+      standardBox.classList.remove('hidden');
+      finalBox.classList.add('hidden');
+      headingEl.innerText = 'Cast Your Vote';
+      subtextEl.innerText = alivePlayers.length <= 4
+        ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
+        : 'Vote for the player you believe is a Traitor.';
+
+      const optionsEl = document.getElementById('roundtable-options');
+      optionsEl.innerHTML = '';
+      selectedTarget = null;
 
       document.getElementById('submit-banish-btn').classList.remove('hidden');
       document.getElementById('submit-banish-btn').disabled = false;
       document.getElementById('submit-banish-btn').innerText = 'Cast Banishment Vote';
 
-      gameState.players.filter(p => p.alive && p.id !== myId).forEach(p => {
+      alivePlayers.filter(p => p.id !== myId).forEach(p => {
         const btn = document.createElement('button');
         btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-amber-500 transition';
         btn.onclick = () => {
@@ -1543,10 +1241,73 @@
       document.getElementById('submit-banish-btn').innerText = 'Vote Submitted';
     }
 
-    function checkDayVotesComplete() {
+    function submitFinalDecision(choice) {
+      if (isHost) processFinalDecision(myId, choice);
+      else hostConn.send({ type: 'FINAL_DECISION', playerId: myId, choice });
+    }
+
+    function processFinalDecision(playerId, choice) {
       if (!isHost) return;
       const alivePlayers = gameState.players.filter(p => p.alive);
-      if (alivePlayers.length > 0 && alivePlayers.every(p => gameState.dayVotes[p.id] && gameState.players.some(t => t.id === gameState.dayVotes[p.id] && t.alive && t.id !== p.id))) {
+      if (alivePlayers.length !== 2) return;
+      if (!alivePlayers.some(p => p.id === playerId)) return;
+
+      gameState.finalChoices[playerId] = choice;
+
+      if (alivePlayers.every(p => gameState.finalChoices[p.id])) {
+        const choices = alivePlayers.map(p => gameState.finalChoices[p.id]);
+        if (choices.every(c => c === 'END_GAME')) {
+          const aliveTraitors = alivePlayers.filter(p => p.role === 'TRAITOR');
+          gameState.winner = aliveTraitors.length > 0 ? 'TRAITORS' : 'FAITHFUL';
+          gameState.phase = 'GAMEOVER';
+          broadcastState();
+        } else {
+          gameState.dayVotes = {};
+          gameState.finalChoices = {};
+          broadcastState();
+          renderFinalTwoVoteTargets(alivePlayers);
+        }
+      } else {
+        broadcastState();
+      }
+    }
+
+    function renderFinalTwoVoteTargets(alivePlayers) {
+      const standardBox = document.getElementById('roundtable-standard-box');
+      const finalBox = document.getElementById('roundtable-final-box');
+      const optionsEl = document.getElementById('roundtable-options');
+      const me = gameState.players.find(p => p.id === myId);
+      if (!me || !me.alive) return;
+
+      standardBox.classList.remove('hidden');
+      finalBox.classList.add('hidden');
+      document.getElementById('roundtable-heading').innerText = 'Final Banishment Vote';
+      document.getElementById('roundtable-subtext').innerText = 'Select the player to banish.';
+
+      optionsEl.innerHTML = '';
+      selectedTarget = null;
+      const submitBtn = document.getElementById('submit-banish-btn');
+      submitBtn.classList.remove('hidden');
+      submitBtn.disabled = false;
+      submitBtn.innerText = 'Cast Banishment Vote';
+
+      alivePlayers.filter(p => p.id !== myId).forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-amber-500 transition';
+        btn.onclick = () => {
+          selectedTarget = p.id;
+          Array.from(optionsEl.children).forEach(c => c.classList.remove('border-amber-500', 'bg-amber-950/40'));
+          btn.classList.add('border-amber-500', 'bg-amber-950/40');
+        };
+        btn.innerHTML = `<span>${p.name}</span><span class="text-xs text-slate-500">Suspect</span>`;
+        optionsEl.appendChild(btn);
+      });
+    }
+
+    function checkDayVotesComplete() {
+      if (!isHost) return;
+      const aliveBefore = gameState.players.filter(p => p.alive);
+      if (aliveBefore.length > 0 && aliveBefore.every(p => gameState.dayVotes[p.id] && gameState.players.some(t => t.id === gameState.dayVotes[p.id] && t.alive && t.id !== p.id))) {
         const counts = {};
         Object.values(gameState.dayVotes).forEach(tId => {
           counts[tId] = (counts[tId] || 0) + 1;
@@ -1561,18 +1322,30 @@
           }
         });
 
-        const banishedPlayer = gameState.players.find(p => p.id === banishedId);
-        if (banishedPlayer) banishedPlayer.alive = false;
+        const hideRole = aliveBefore.length <= 4;
+        gameState.lastBanishedRoleHidden = hideRole;
 
+        const banishedPlayer = gameState.players.find(p => p.id === banishedId);
+        const banishedWasTraitor = banishedPlayer && banishedPlayer.role === 'TRAITOR';
+        if (banishedPlayer) banishedPlayer.alive = false;
         gameState.lastBanished = banishedPlayer;
 
-        const aliveTraitors = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
-        const aliveFaithful = gameState.players.filter(p => p.alive && p.role === 'FAITHFUL');
+        const remainingPlayers = gameState.players.filter(p => p.alive);
+        const aliveTraitors = remainingPlayers.filter(p => p.role === 'TRAITOR');
+        const aliveFaithful = remainingPlayers.filter(p => p.role === 'FAITHFUL');
 
-        if (aliveTraitors.length === 0) {
+        if (banishedWasTraitor && gameState.initialTraitorCount <= 1) {
+          // Playing with only 1 traitor: voting them out ends the game and Faithful win
           gameState.winner = 'FAITHFUL';
           gameState.phase = 'GAMEOVER';
-        } else if (aliveTraitors.length >= aliveFaithful.length) {
+        } else if (banishedWasTraitor && gameState.initialTraitorCount >= 2 && aliveTraitors.length > 0) {
+          // Playing with 2+ traitors: a traitor was voted out and at least one remains, so recruitment becomes available next night
+          gameState.recruitmentAvailable = true;
+          gameState.phase = 'BANISHMENT';
+        } else if (remainingPlayers.length <= 1) {
+          gameState.winner = aliveTraitors.length > 0 ? 'TRAITORS' : 'FAITHFUL';
+          gameState.phase = 'GAMEOVER';
+        } else if (aliveTraitors.length >= aliveFaithful.length && aliveTraitors.length > 0) {
           gameState.winner = 'TRAITORS';
           gameState.phase = 'GAMEOVER';
         } else {
@@ -1583,14 +1356,16 @@
       }
     }
 
-    // Banishment UI
     function setupBanishmentUI() {
       const nameEl = document.getElementById('banished-name');
       const identityEl = document.getElementById('banished-identity');
 
       if (gameState.lastBanished) {
         nameEl.innerText = gameState.lastBanished.name;
-        if (gameState.lastBanished.role === 'TRAITOR') {
+        if (gameState.lastBanishedRoleHidden) {
+          identityEl.className = 'p-4 rounded-xl font-bold text-base border border-slate-600 bg-slate-900/80 text-slate-300';
+          identityEl.innerText = 'Final two rounds: Identity is NOT revealed.';
+        } else if (gameState.lastBanished.role === 'TRAITOR') {
           identityEl.className = 'p-4 rounded-xl font-bold text-lg border border-red-500 bg-red-950/40 text-red-400';
           identityEl.innerText = 'I am a TRAITOR.';
         } else {
@@ -1610,29 +1385,48 @@
 
     function nextRound() {
       if (!isHost) return;
+      traitorNightMode = 'MURDER';
       gameState.nightCount = (gameState.nightCount || 1) + 1;
       gameState.phase = 'NIGHT';
       gameState.nightVotes = {};
       broadcastState();
     }
 
-    // Game Over UI
     function setupGameOverUI() {
       const banner = document.getElementById('winner-banner');
       const title = document.getElementById('winner-title');
       const desc = document.getElementById('winner-desc');
+      const breakdownEl = document.getElementById('winner-payout-breakdown');
       document.getElementById('final-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
+
+      const remainingPlayers = gameState.players.filter(p => p.alive);
 
       if (gameState.winner === 'FAITHFUL') {
         banner.className = 'p-6 rounded-2xl border border-emerald-500 bg-emerald-950/30 space-y-3';
         title.innerText = 'THE FAITHFUL WIN';
         title.className = 'font-cinzel text-3xl font-black text-emerald-400';
-        desc.innerText = 'All Traitors have been discovered and banished from the castle!';
+        desc.innerText = 'No Traitors remain at the end of the game!';
+        if (remainingPlayers.length > 0) {
+          const share = Math.floor(gameState.prizePot / remainingPlayers.length);
+          const names = remainingPlayers.map(p => p.name).join(' & ');
+          breakdownEl.innerText = `${names} split the prize pot: £${share.toLocaleString()} each!`;
+        } else {
+          breakdownEl.innerText = '';
+        }
       } else {
         banner.className = 'p-6 rounded-2xl border border-red-500 bg-red-950/30 space-y-3';
         title.innerText = 'THE TRAITORS WIN';
         title.className = 'font-cinzel text-3xl font-black text-red-500';
-        desc.innerText = 'The Traitors successfully outnumbered the Faithful and claimed the prize!';
+        desc.innerText = 'A Traitor survived to the end and claimed the prize pot!';
+        const survivingTraitors = remainingPlayers.filter(p => p.role === 'TRAITOR');
+        if (survivingTraitors.length > 0) {
+          const share = Math.floor(gameState.prizePot / survivingTraitors.length);
+          breakdownEl.innerText = survivingTraitors.length > 1
+            ? `Surviving Traitors (${survivingTraitors.map(p => p.name).join(' & ')}) share £${share.toLocaleString()} each.`
+            : `${survivingTraitors[0].name} wins the full £${gameState.prizePot.toLocaleString()} pot!`;
+        } else {
+          breakdownEl.innerText = '';
+        }
       }
     }
   </script>
