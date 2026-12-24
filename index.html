@@ -148,7 +148,6 @@
 
       <!-- Traitor View (Night 2+) -->
       <div id="night-traitor-view" class="space-y-4 text-left hidden">
-        <!-- Mode Toggle when recruitment is available (2+ initial traitors and a traitor was banished) -->
         <div id="traitor-mode-toggle" class="grid grid-cols-2 gap-2 hidden">
           <button id="mode-murder-btn" onclick="setTraitorNightMode('MURDER')" class="py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200">
             🗡️ Murder a Faithful
@@ -212,7 +211,7 @@
         </div>
       </div>
 
-      <!-- Limited Shield Claim Box (1 or 2 per challenge) -->
+      <!-- Limited Shield Claim Box -->
       <div id="shield-claim-box" class="p-4 bg-sky-950/35 border border-sky-500/40 rounded-2xl space-y-3 text-left">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold uppercase tracking-wider text-sky-300">🛡️ Limited Mission Shields</span>
@@ -225,7 +224,7 @@
         </button>
       </div>
 
-      <!-- Traitor Secret Sabotage Task Box (Only on eligible challenges & alive Traitors) -->
+      <!-- Traitor Secret Sabotage Task Box -->
       <div id="traitor-sabotage-box" class="p-4 bg-red-950/40 border border-red-500/50 rounded-2xl space-y-3 text-left hidden red-glow">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold uppercase tracking-wider text-red-400">🗡️ Secret Traitor Sabotage Task</span>
@@ -242,7 +241,7 @@
         </div>
       </div>
 
-      <!-- Anonymous Sabotage Alert (Shown to everyone if a sabotage happens) -->
+      <!-- Anonymous Sabotage Alert -->
       <div id="sabotage-alert" class="p-3 bg-red-950/60 border border-red-600/50 rounded-xl text-xs text-red-300 font-semibold hidden animate-pulse">
         ⚠️ Warning: <span id="sabotage-count-text">1 sabotage</span> detected in this mission!
       </div>
@@ -315,6 +314,7 @@
         <div id="banished-identity" class="p-4 rounded-xl font-bold text-lg border">
           <!-- Faithful / Traitor reveal or hidden role -->
         </div>
+        <p id="final-round-pause-msg" class="text-xs text-amber-300 font-semibold hidden"></p>
       </div>
 
       <button id="next-round-btn" onclick="nextRound()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition hidden">
@@ -341,13 +341,12 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 15:02 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 15:13 GMT</span></p>
     </footer>
 
   </main>
 
   <script>
-    // 50 At-Home Challenges (Easy, Medium, Hard) — only ~half allow sabotage, and Traitors must pull off a task first
     const CHALLENGES = [
       { icon: "🔍", difficulty: "Easy", title: "Colour Scavenger Hunt", desc: "Find 3 objects around your home that are gold, yellow, or red and show or describe them within 60 seconds.", canSabotage: true, sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.", reward: 800 },
       { icon: "🗣️", difficulty: "Easy", title: "Tongue Twister Trial", desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling.", canSabotage: false, reward: 800 },
@@ -415,12 +414,13 @@
       initialTraitorCount: 1,
       recruitmentAvailable: false,
       players: [],
-      nightVotes: {}, // { traitorId: { action: 'MURDER' | 'RECRUIT', targetId } }
+      nightVotes: {},
       dayVotes: {},
       finalChoices: {},
       lastMurdered: null,
       lastBanished: null,
       lastBanishedRoleHidden: false,
+      finalPauseSecondsLeft: 0,
       winner: null,
       prizePot: 0,
       currentChallenge: null,
@@ -434,7 +434,8 @@
     };
 
     let selectedTarget = null;
-    let traitorNightMode = 'MURDER'; // 'MURDER' or 'RECRUIT'
+    let traitorNightMode = 'MURDER';
+    let finalPauseTimer = null;
 
     function showScreen(screenId) {
       const screens = ['welcome', 'lobby', 'role', 'night', 'breakfast', 'challenge', 'roundtable', 'banishment', 'gameover'];
@@ -671,6 +672,10 @@
 
     function startGame() {
       if (!isHost || gameState.players.length < 3) return;
+      if (finalPauseTimer) {
+        clearInterval(finalPauseTimer);
+        finalPauseTimer = null;
+      }
       const playerCount = gameState.players.length;
       const traitorCount = playerCount >= 6 ? 2 : 1;
       const shuffledPlayers = [...gameState.players];
@@ -694,6 +699,7 @@
       gameState.usedChallengeIndices = [];
       gameState.lastMissionSummary = '';
       gameState.lastBanishedRoleHidden = false;
+      gameState.finalPauseSecondsLeft = 0;
       gameState.finalChoices = {};
       gameState.phase = 'ROLE';
       broadcastState();
@@ -735,6 +741,7 @@
 
     function setTraitorNightMode(mode) {
       traitorNightMode = mode;
+      selectedTarget = null;
       renderNightTargetList();
     }
 
@@ -770,6 +777,7 @@
         faithfulView.classList.add('hidden');
         traitorView.classList.remove('hidden');
         document.getElementById('submit-murder-btn').disabled = false;
+        selectedTarget = null;
 
         const toggleEl = document.getElementById('traitor-mode-toggle');
         const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
@@ -789,21 +797,22 @@
 
     function renderNightTargetList() {
       const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
+      const isRecruit = canRecruit && traitorNightMode === 'RECRUIT';
       const modeMurderBtn = document.getElementById('mode-murder-btn');
       const modeRecruitBtn = document.getElementById('mode-recruit-btn');
       const labelEl = document.getElementById('night-action-label');
       const hintEl = document.getElementById('night-action-hint');
       const submitBtn = document.getElementById('submit-murder-btn');
 
-      if (canRecruit && traitorNightMode === 'RECRUIT') {
+      if (isRecruit) {
         modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300';
-        modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-amber-950/60 border-amber-400 text-amber-200';
+        modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-amber-950/60 border-amber-400 text-amber-200 ring-2 ring-amber-400/60';
         labelEl.innerText = 'Traitor Recruitment: Select a Faithful to Recruit';
         hintEl.innerText = 'Recruiting converts this Faithful into a Traitor instead of murdering them.';
         submitBtn.innerText = 'Confirm Traitor Recruitment';
       } else {
         traitorNightMode = 'MURDER';
-        modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200';
+        modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200 ring-2 ring-red-500/60';
         modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300';
         labelEl.innerText = 'Traitor Objective: Select a Faithful to Murder';
         hintEl.innerText = 'Note: If a target holds a Shield, their shield will protect them from murder.';
@@ -812,17 +821,27 @@
 
       const optionsEl = document.getElementById('murder-options');
       optionsEl.innerHTML = '';
-      selectedTarget = null;
 
       gameState.players.filter(p => p.alive && p.role === 'FAITHFUL').forEach(p => {
+        const isSelected = selectedTarget === p.id;
         const btn = document.createElement('button');
-        btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-red-500 transition';
+        btn.type = 'button';
+        if (isSelected) {
+          btn.className = isRecruit
+            ? 'w-full p-3 bg-amber-950/60 border-2 border-amber-400 ring-2 ring-amber-400/50 rounded-xl font-semibold text-left flex justify-between items-center transition text-amber-100'
+            : 'w-full p-3 bg-red-950/60 border-2 border-red-500 ring-2 ring-red-500/50 rounded-xl font-semibold text-left flex justify-between items-center transition text-red-100';
+        } else {
+          btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-slate-500 transition text-slate-200';
+        }
         btn.onclick = () => {
           selectedTarget = p.id;
-          Array.from(optionsEl.children).forEach(c => c.classList.remove('border-red-500', 'bg-red-950/40', 'border-amber-400', 'bg-amber-950/40'));
-          btn.classList.add(traitorNightMode === 'RECRUIT' ? 'border-amber-400' : 'border-red-500', traitorNightMode === 'RECRUIT' ? 'bg-amber-950/40' : 'bg-red-950/40');
+          renderNightTargetList();
         };
-        btn.innerHTML = `<span>${p.name}</span><span class="text-xs text-slate-500">Faithful</span>`;
+        const badgeText = isSelected ? '✓ Selected' : 'Faithful';
+        const badgeClass = isSelected
+          ? (isRecruit ? 'text-xs font-bold text-amber-300' : 'text-xs font-bold text-red-300')
+          : 'text-xs text-slate-500';
+        btn.innerHTML = `<span>${p.name}</span><span class="${badgeClass}">${badgeText}</span>`;
         optionsEl.appendChild(btn);
       });
     }
@@ -1145,7 +1164,32 @@
       gameState.phase = 'ROUNDTABLE';
       gameState.dayVotes = {};
       gameState.finalChoices = {};
+      selectedTarget = null;
       broadcastState();
+    }
+
+    function renderBanishCandidateList(candidates) {
+      const optionsEl = document.getElementById('roundtable-options');
+      optionsEl.innerHTML = '';
+
+      candidates.forEach(p => {
+        const isSelected = selectedTarget === p.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        if (isSelected) {
+          btn.className = 'w-full p-3 bg-amber-950/60 border-2 border-amber-400 ring-2 ring-amber-400/50 rounded-xl font-semibold text-left flex justify-between items-center transition text-amber-100';
+        } else {
+          btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-slate-500 transition text-slate-200';
+        }
+        btn.onclick = () => {
+          selectedTarget = p.id;
+          renderBanishCandidateList(candidates);
+        };
+        const badgeText = isSelected ? '✓ Selected' : 'Suspect';
+        const badgeClass = isSelected ? 'text-xs font-bold text-amber-300' : 'text-xs text-slate-500';
+        btn.innerHTML = `<span>${p.name}</span><span class="${badgeClass}">${badgeText}</span>`;
+        optionsEl.appendChild(btn);
+      });
     }
 
     function setupRoundtableUI() {
@@ -1208,25 +1252,13 @@
         ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
         : 'Vote for the player you believe is a Traitor.';
 
-      const optionsEl = document.getElementById('roundtable-options');
-      optionsEl.innerHTML = '';
       selectedTarget = null;
-
       document.getElementById('submit-banish-btn').classList.remove('hidden');
       document.getElementById('submit-banish-btn').disabled = false;
       document.getElementById('submit-banish-btn').innerText = 'Cast Banishment Vote';
 
-      alivePlayers.filter(p => p.id !== myId).forEach(p => {
-        const btn = document.createElement('button');
-        btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-amber-500 transition';
-        btn.onclick = () => {
-          selectedTarget = p.id;
-          Array.from(optionsEl.children).forEach(c => c.classList.remove('border-amber-500', 'bg-amber-950/40'));
-          btn.classList.add('border-amber-500', 'bg-amber-950/40');
-        };
-        btn.innerHTML = `<span>${p.name}</span><span class="text-xs text-slate-500">Suspect</span>`;
-        optionsEl.appendChild(btn);
-      });
+      const candidates = alivePlayers.filter(p => p.id !== myId);
+      renderBanishCandidateList(candidates);
     }
 
     function submitBanishVote() {
@@ -1275,7 +1307,6 @@
     function renderFinalTwoVoteTargets(alivePlayers) {
       const standardBox = document.getElementById('roundtable-standard-box');
       const finalBox = document.getElementById('roundtable-final-box');
-      const optionsEl = document.getElementById('roundtable-options');
       const me = gameState.players.find(p => p.id === myId);
       if (!me || !me.alive) return;
 
@@ -1284,24 +1315,37 @@
       document.getElementById('roundtable-heading').innerText = 'Final Banishment Vote';
       document.getElementById('roundtable-subtext').innerText = 'Select the player to banish.';
 
-      optionsEl.innerHTML = '';
       selectedTarget = null;
       const submitBtn = document.getElementById('submit-banish-btn');
       submitBtn.classList.remove('hidden');
       submitBtn.disabled = false;
       submitBtn.innerText = 'Cast Banishment Vote';
 
-      alivePlayers.filter(p => p.id !== myId).forEach(p => {
-        const btn = document.createElement('button');
-        btn.className = 'w-full p-3 bg-slate-800 border border-slate-700 rounded-xl font-semibold text-left flex justify-between items-center hover:border-amber-500 transition';
-        btn.onclick = () => {
-          selectedTarget = p.id;
-          Array.from(optionsEl.children).forEach(c => c.classList.remove('border-amber-500', 'bg-amber-950/40'));
-          btn.classList.add('border-amber-500', 'bg-amber-950/40');
-        };
-        btn.innerHTML = `<span>${p.name}</span><span class="text-xs text-slate-500">Suspect</span>`;
-        optionsEl.appendChild(btn);
-      });
+      const candidates = alivePlayers.filter(p => p.id !== myId);
+      renderBanishCandidateList(candidates);
+    }
+
+    function startFinalRoundsPause(winnerRole) {
+      if (!isHost) return;
+      if (finalPauseTimer) clearInterval(finalPauseTimer);
+
+      gameState.winner = winnerRole;
+      gameState.finalPauseSecondsLeft = 7; // Within 5 to 10 seconds
+      gameState.phase = 'BANISHMENT';
+      broadcastState();
+
+      finalPauseTimer = setInterval(() => {
+        gameState.finalPauseSecondsLeft -= 1;
+        if (gameState.finalPauseSecondsLeft <= 0) {
+          clearInterval(finalPauseTimer);
+          finalPauseTimer = null;
+          gameState.finalPauseSecondsLeft = 0;
+          gameState.phase = 'GAMEOVER';
+          broadcastState();
+        } else {
+          broadcastState();
+        }
+      }, 1000);
     }
 
     function checkDayVotesComplete() {
@@ -1322,8 +1366,8 @@
           }
         });
 
-        const hideRole = aliveBefore.length <= 4;
-        gameState.lastBanishedRoleHidden = hideRole;
+        const isFinalRounds = aliveBefore.length <= 4;
+        gameState.lastBanishedRoleHidden = isFinalRounds;
 
         const banishedPlayer = gameState.players.find(p => p.id === banishedId);
         const banishedWasTraitor = banishedPlayer && banishedPlayer.role === 'TRAITOR';
@@ -1335,11 +1379,17 @@
         const aliveFaithful = remainingPlayers.filter(p => p.role === 'FAITHFUL');
 
         if (banishedWasTraitor && gameState.initialTraitorCount <= 1) {
-          // Playing with only 1 traitor: voting them out ends the game and Faithful win
+          if (isFinalRounds) {
+            startFinalRoundsPause('FAITHFUL');
+            return;
+          }
           gameState.winner = 'FAITHFUL';
           gameState.phase = 'GAMEOVER';
+        } else if (isFinalRounds && aliveTraitors.length === 0) {
+          // On final rounds, if all traitors are eliminated, pause 5-10 seconds before game over so the game flows
+          startFinalRoundsPause('FAITHFUL');
+          return;
         } else if (banishedWasTraitor && gameState.initialTraitorCount >= 2 && aliveTraitors.length > 0) {
-          // Playing with 2+ traitors: a traitor was voted out and at least one remains, so recruitment becomes available next night
           gameState.recruitmentAvailable = true;
           gameState.phase = 'BANISHMENT';
         } else if (remainingPlayers.length <= 1) {
@@ -1359,6 +1409,7 @@
     function setupBanishmentUI() {
       const nameEl = document.getElementById('banished-name');
       const identityEl = document.getElementById('banished-identity');
+      const pauseMsgEl = document.getElementById('final-round-pause-msg');
 
       if (gameState.lastBanished) {
         nameEl.innerText = gameState.lastBanished.name;
@@ -1374,6 +1425,15 @@
         }
       }
 
+      if (gameState.finalPauseSecondsLeft && gameState.finalPauseSecondsLeft > 0) {
+        pauseMsgEl.innerText = `All Traitors eliminated in the final rounds — moving to final result in ${gameState.finalPauseSecondsLeft}s...`;
+        pauseMsgEl.classList.remove('hidden');
+        document.getElementById('next-round-btn').classList.add('hidden');
+        document.getElementById('waiting-nextround-msg').classList.add('hidden');
+        return;
+      }
+
+      pauseMsgEl.classList.add('hidden');
       if (isHost) {
         document.getElementById('next-round-btn').classList.remove('hidden');
         document.getElementById('waiting-nextround-msg').classList.add('hidden');
@@ -1386,6 +1446,7 @@
     function nextRound() {
       if (!isHost) return;
       traitorNightMode = 'MURDER';
+      selectedTarget = null;
       gameState.nightCount = (gameState.nightCount || 1) + 1;
       gameState.phase = 'NIGHT';
       gameState.nightVotes = {};
