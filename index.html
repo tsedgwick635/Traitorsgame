@@ -25,7 +25,19 @@
   </header>
 
   <!-- Main Container -->
-  <main id="app" class="w-full max-w-xl bg-slate-900/90 border border-amber-900/40 rounded-2xl p-6 shadow-2xl backdrop-blur-md">
+  <main id="app" class="w-full max-w-xl bg-slate-900/90 border border-amber-900/40 rounded-2xl p-6 shadow-2xl backdrop-blur-md space-y-6">
+
+    <!-- Running Prize Pot & Shield Status Bar -->
+    <div id="status-bar" class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-950/80 border border-amber-500/25 rounded-xl text-xs">
+      <div class="flex items-center gap-2">
+        <span class="uppercase tracking-wider text-slate-400 font-semibold">Prize Pot:</span>
+        <span id="running-pot-display" class="font-cinzel text-base font-black text-amber-400">£0</span>
+      </div>
+      <div id="my-shield-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-950/80 border border-sky-400/50 text-sky-300 font-bold">
+        <span>🛡️</span>
+        <span>Shield Active</span>
+      </div>
+    </div>
     
     <!-- Screen: Welcome / Main Menu -->
     <section id="screen-welcome" class="space-y-6 text-center">
@@ -126,6 +138,7 @@
       <!-- Traitor View -->
       <div id="night-traitor-view" class="space-y-4 text-left hidden">
         <p class="text-xs text-red-400 font-semibold uppercase">Traitor Objective: Select a Faithful to Murder</p>
+        <p class="text-[11px] text-slate-400">Note: If a target holds a Shield, their shield will protect them from murder.</p>
         <div id="murder-options" class="space-y-2">
           <!-- Target options injected here -->
         </div>
@@ -144,10 +157,10 @@
         <h2 class="font-cinzel text-2xl font-bold text-amber-200">Morning Arrival</h2>
       </div>
 
-      <div class="p-6 bg-slate-800/80 border border-slate-700 rounded-2xl space-y-4">
-        <div class="text-4xl">☠️</div>
+      <div id="breakfast-card" class="p-6 bg-slate-800/80 border border-slate-700 rounded-2xl space-y-4">
+        <div id="breakfast-icon" class="text-4xl">☠️</div>
         <h3 id="murder-victim-name" class="font-cinzel text-2xl font-bold text-red-400">---</h3>
-        <p class="text-sm text-slate-300">was murdered by the Traitors during the night and will take no further part in the game.</p>
+        <p id="murder-victim-desc" class="text-sm text-slate-300">was murdered by the Traitors during the night and will take no further part in the game.</p>
       </div>
 
       <button id="proceed-challenge-btn" onclick="proceedToChallenge()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition hidden">
@@ -163,7 +176,7 @@
           Phase 3: The Mission
         </div>
         <h2 class="font-cinzel text-2xl font-bold text-amber-200">Daily Challenge</h2>
-        <p class="text-xs text-slate-400">Current Prize Pot: <span id="challenge-pot-display" class="text-amber-400 font-bold">£0</span></p>
+        <p class="text-xs text-slate-400">Running Prize Pot: <span id="challenge-pot-display" class="text-amber-400 font-bold">£0</span></p>
       </div>
 
       <div class="p-6 bg-slate-800/80 border border-amber-500/30 rounded-2xl space-y-4 card-glow">
@@ -173,6 +186,36 @@
         <div class="inline-block px-3 py-1 bg-slate-900 rounded-lg text-xs text-amber-400 font-semibold border border-slate-700" id="challenge-reward">
           Reward: £1,000
         </div>
+      </div>
+
+      <!-- Limited Shield Claim Box (1 or 2 per challenge) -->
+      <div id="shield-claim-box" class="p-4 bg-sky-950/35 border border-sky-500/40 rounded-2xl space-y-3 text-left">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-sky-300">🛡️ Limited Mission Shields</span>
+          <span id="shields-remaining-badge" class="text-xs font-bold bg-sky-900/70 text-sky-200 px-2.5 py-0.5 rounded-full">0 / 0 Remaining</span>
+        </div>
+        <p class="text-xs text-slate-300">Only <span id="shield-limit-text" class="font-bold text-sky-300">1</span> shield is available in this challenge. A shield protects you from Night Murder once!</p>
+        <p class="text-[11px] text-slate-400">Shield Holders: <span id="shield-holders-list" class="text-sky-200 font-semibold">None yet</span></p>
+        <button id="claim-shield-btn" onclick="claimShield()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded-xl shadow transition">
+          Claim a Shield
+        </button>
+      </div>
+
+      <!-- Traitor Secret Sabotage Box (Only visible to alive Traitors) -->
+      <div id="traitor-sabotage-box" class="p-4 bg-red-950/40 border border-red-500/50 rounded-2xl space-y-3 text-left hidden red-glow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-red-400">🗡️ Secret Traitor Sabotage</span>
+          <span class="text-[10px] uppercase bg-red-900/60 text-red-300 px-2 py-0.5 rounded-full">Hidden from Faithful</span>
+        </div>
+        <p id="challenge-sabotage-desc" class="text-xs text-red-200 leading-relaxed">---</p>
+        <button id="sabotage-btn" onclick="triggerSabotage()" class="w-full py-2.5 bg-red-700 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow transition">
+          Sabotage Mission (-£500 from Pot)
+        </button>
+      </div>
+
+      <!-- Anonymous Sabotage Alert (Shown to everyone if a sabotage happens) -->
+      <div id="sabotage-alert" class="p-3 bg-red-950/60 border border-red-600/50 rounded-xl text-xs text-red-300 font-semibold hidden animate-pulse">
+        ⚠️ Warning: <span id="sabotage-count-text">1 sabotage</span> detected in this mission!
       </div>
 
       <div class="space-y-3">
@@ -202,6 +245,7 @@
         </div>
         <h2 class="font-cinzel text-2xl font-bold text-amber-200">Cast Your Vote</h2>
         <p class="text-slate-400 text-xs">Vote for the player you believe is a Traitor.</p>
+        <p id="roundtable-mission-summary" class="text-xs font-semibold text-amber-400 pt-1 hidden"></p>
       </div>
 
       <div id="roundtable-options" class="space-y-2 text-left">
@@ -247,69 +291,85 @@
       </button>
     </section>
 
+    <!-- Footer: Creator & Last Updated -->
+    <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
+      <p>Created by Tom Sedgwick</p>
+      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 14:45 GMT</span></p>
+    </footer>
+
   </main>
 
   <script>
-    // At-Home Daily Challenges
+    // At-Home Daily Challenges with Secret Traitor Sabotages
     const CHALLENGES = [
       {
         icon: "🔍",
         title: "Colour Scavenger Hunt",
-        desc: "Find 3 different objects around your home that are the colour gold, yellow, or red and show them on camera (or describe them) within 60 seconds.",
+        desc: "Find 3 different objects around your home that are gold, yellow, or red and show them on camera (or describe them) within 60 seconds.",
+        sabotage: "Try to slip in an object that is clearly the wrong colour (or stall for time) while acting completely confident. Hit the Sabotage button once you pull it off!",
         reward: 1000
       },
       {
         icon: "📚",
         title: "The Book Stack",
-        desc: "Grab any book nearby and balance it flat on your head while saying: 'I am 100% Faithful, I promise.' Bonus points if you can stand up and sit back down without dropping it!",
+        desc: "Grab a book and balance it flat on your head while saying: 'I am 100% Faithful, I promise.' Stand up and sit back down without dropping it!",
+        sabotage: "Deliberately drop your book 'by accident' right after finishing your sentence, then blame the chair or your balance. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "✍️",
         title: "Blindfolded Castle",
-        desc: "Close your eyes and draw a castle with a piece of paper and pen in 30 seconds. Hold up your masterpiece for the group to judge!",
+        desc: "Close your eyes and draw a castle with paper and pen in 30 seconds. Hold up your masterpiece for the group to judge!",
+        sabotage: "Draw something completely unrelated to a castle (like a stick figure or a fish) and pretend you thought it looked like a castle. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "🗣️",
         title: "Tongue Twister Trial",
-        desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling. If you slip up, try again until the group approves.",
+        desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling.",
+        sabotage: "Intentionally swap one word on your third try (e.g., 'whales' instead of 'snails') and claim you said it right. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "🥄",
         title: "Spoon & Balance",
-        desc: "Fetch a spoon from the kitchen and balance a small household object (like a sock, coin, or rubber) on it for 15 seconds straight.",
+        desc: "Fetch a spoon and balance a small soft object (like a sock or coin) on it for 15 seconds straight.",
+        sabotage: "Pick a tiny object that falls off easily, or subtly tilt the spoon right at the 12-second mark to stall the team. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "🧠",
         title: "Quick-Fire Trivia",
         desc: "Each player must name 3 capital cities, 3 animals, or 3 foods starting with the first letter of their own name in under 15 seconds.",
+        sabotage: "Sneak in one answer that doesn't actually fit the category or letter (e.g., a city that isn't a capital) and keep talking fast. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "🧦",
         title: "Sock Puppet Confession",
         desc: "Put a clean sock on your hand and introduce your 'twin' who insists you are definitely NOT a Traitor. Keep a straight face for 20 seconds!",
+        sabotage: "Have your sock puppet briefly 'slip up' and act suspicious about a Faithful player instead of defending you. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "🎭",
         title: "Silent Charades",
-        desc: "Take turns acting out a famous movie, animal, or everyday chore with zero sound. The rest of the group must guess it correctly.",
+        desc: "Take turns acting out a famous movie, animal, or everyday chore with zero sound. The group must guess it correctly.",
+        sabotage: "When it's your turn to guess, confidently shout out totally wrong guesses to waste the group's time and throw everyone off. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "⏱️",
         title: "Human Stopwatch",
-        desc: "Close your eyes and try to stop or call out when you think EXACTLY 15 seconds have passed. Whoever gets closest earns the group's trust.",
+        desc: "Close your eyes and call out when you think EXACTLY 15 seconds have passed. Whoever gets closest earns the group's trust.",
+        sabotage: "Call out way too early (around 8–9 seconds) or way too late (22+ seconds) and act shocked at how fast/slow time went. Hit Sabotage!",
         reward: 1000
       },
       {
         icon: "🧊",
         title: "The Freeze Frame",
         desc: "Strike your most dramatic 'shocked at Breakfast' pose and hold completely still without blinking or laughing for 20 seconds.",
+        sabotage: "Subtly try to make another player laugh or blink right before time is up so you can cast suspicion on them. Hit Sabotage!",
         reward: 1000
       }
     ];
@@ -325,16 +385,20 @@
 
     let gameState = {
       phase: 'LOBBY', // LOBBY, ROLE, NIGHT, BREAKFAST, CHALLENGE, ROUNDTABLE, BANISHMENT, GAMEOVER
-      players: [], // { id, name, isHost, alive, role }
+      players: [], // { id, name, isHost, alive, role, hasShield }
       nightVotes: {}, // { traitorId: targetId }
       dayVotes: {}, // { voterId: targetId }
-      lastMurdered: null,
+      lastMurdered: null, // { name, shieldedBlocked } or null
       lastBanished: null,
       winner: null,
       prizePot: 0,
       currentChallenge: null,
       usedChallengeIndices: [],
-      challengeCompletedBy: [] // array of playerIds
+      challengeCompletedBy: [], // array of playerIds
+      challengeSabotagedBy: [], // array of traitorIds
+      shieldsAvailable: 0, // 1 or 2 per challenge
+      shieldsClaimedBy: [], // array of playerIds
+      lastMissionSummary: ''
     };
 
     let selectedTarget = null;
@@ -367,6 +431,12 @@
       return CHALLENGES[chosenIdx];
     }
 
+    // Helper: Determine 1 or 2 shields for a challenge based on alive player count
+    function getChallengeShieldLimit() {
+      const aliveCount = gameState.players.filter(p => p.alive).length;
+      return aliveCount >= 5 ? 2 : 1;
+    }
+
     // 1. Host Creates Room
     function createRoom() {
       const nameInput = document.getElementById('player-name-input').value.trim();
@@ -382,7 +452,7 @@
 
       peer.on('open', (id) => {
         myId = id;
-        gameState.players.push({ id: myId, name: myName, isHost: true, alive: true, role: null });
+        gameState.players.push({ id: myId, name: myName, isHost: true, alive: true, role: null, hasShield: false });
         setupHostHandlers();
         updateLobbyUI();
         showScreen('lobby');
@@ -465,9 +535,11 @@
         }
         if (gameState.players.some(p => p.id === data.id)) return;
         connections[data.id] = conn;
-        gameState.players.push({ id: data.id, name: data.name, isHost: false, alive: true, role: null });
+        gameState.players.push({ id: data.id, name: data.name, isHost: false, alive: true, role: null, hasShield: false });
         broadcastState();
         updateLobbyUI();
+      } else if (data.type === 'CLAIM_SHIELD') {
+        processShieldClaim(data.playerId);
       } else if (data.type === 'NIGHT_VOTE') {
         gameState.nightVotes[data.voterId] = data.targetId;
         checkNightVotesComplete();
@@ -476,10 +548,27 @@
           gameState.challengeCompletedBy.push(data.playerId);
           broadcastState();
         }
+      } else if (data.type === 'CHALLENGE_SABOTAGE') {
+        const player = gameState.players.find(p => p.id === data.playerId);
+        if (player && player.alive && player.role === 'TRAITOR' && !gameState.challengeSabotagedBy.includes(data.playerId)) {
+          gameState.challengeSabotagedBy.push(data.playerId);
+          broadcastState();
+        }
       } else if (data.type === 'BANISH_VOTE') {
         gameState.dayVotes[data.voterId] = data.targetId;
         checkDayVotesComplete();
       }
+    }
+
+    function processShieldClaim(playerId) {
+      if (!isHost) return;
+      const player = gameState.players.find(p => p.id === playerId);
+      if (!player || !player.alive || player.hasShield) return;
+      if (gameState.shieldsClaimedBy.length >= gameState.shieldsAvailable) return;
+
+      player.hasShield = true;
+      gameState.shieldsClaimedBy.push(playerId);
+      broadcastState();
     }
 
     // Client processes incoming state
@@ -500,8 +589,23 @@
       syncUI();
     }
 
+    // Update persistent running prize pot and shield indicator
+    function updateStatusBar() {
+      document.getElementById('running-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
+      const me = gameState.players.find(p => p.id === myId);
+      const shieldBadge = document.getElementById('my-shield-badge');
+      if (me && me.alive && me.hasShield) {
+        shieldBadge.classList.remove('hidden');
+        shieldBadge.classList.add('inline-flex');
+      } else {
+        shieldBadge.classList.add('hidden');
+        shieldBadge.classList.remove('inline-flex');
+      }
+    }
+
     // UI State Synchronization
     function syncUI() {
+      updateStatusBar();
       if (gameState.phase === 'LOBBY') {
         updateLobbyUI();
         showScreen('lobby');
@@ -579,10 +683,12 @@
       gameState.players.forEach(p => {
         p.role = traitorIds.has(p.id) ? 'TRAITOR' : 'FAITHFUL';
         p.alive = true;
+        p.hasShield = false;
       });
 
       gameState.prizePot = 0;
       gameState.usedChallengeIndices = [];
+      gameState.lastMissionSummary = '';
       gameState.phase = 'ROLE';
       broadcastState();
     }
@@ -601,12 +707,12 @@
         roleTitle.innerText = 'TRAITOR';
         roleTitle.className = 'font-cinzel text-3xl font-black tracking-widest text-red-500';
         roleIcon.innerText = '🗡️';
-        roleDesc.innerText = 'You are a Traitor. Murder the Faithful at night without giving away your identity.';
+        roleDesc.innerText = 'You are a Traitor. Murder the Faithful at night and secretly sabotage their daily missions without getting caught.';
       } else {
         roleTitle.innerText = 'FAITHFUL';
         roleTitle.className = 'font-cinzel text-3xl font-black tracking-widest text-emerald-400';
         roleIcon.innerText = '🛡️';
-        roleDesc.innerText = 'You are Faithful. Work with the group at the Round Table to banish all Traitors.';
+        roleDesc.innerText = 'You are Faithful. Complete missions to build the prize pot, claim scarce shields, and watch for suspicious behaviour!';
       }
     }
 
@@ -691,9 +797,18 @@
         });
 
         const victim = gameState.players.find(p => p.id === victimId);
-        if (victim) victim.alive = false;
+        if (victim) {
+          if (victim.hasShield) {
+            victim.hasShield = false;
+            gameState.lastMurdered = { name: victim.name, shieldedBlocked: true };
+          } else {
+            victim.alive = false;
+            gameState.lastMurdered = { name: victim.name, shieldedBlocked: false };
+          }
+        }
 
-        gameState.lastMurdered = victim;
+        gameState.players.forEach(p => { p.hasShield = false; });
+
         gameState.phase = 'BREAKFAST';
         broadcastState();
       }
@@ -701,9 +816,22 @@
 
     // Breakfast UI
     function setupBreakfastUI() {
+      const iconEl = document.getElementById('breakfast-icon');
       const victimName = document.getElementById('murder-victim-name');
+      const victimDesc = document.getElementById('murder-victim-desc');
+
       if (gameState.lastMurdered) {
-        victimName.innerText = gameState.lastMurdered.name;
+        if (gameState.lastMurdered.shieldedBlocked) {
+          iconEl.innerText = '🛡️';
+          victimName.innerText = 'SAFE AT BREAKFAST!';
+          victimName.className = 'font-cinzel text-2xl font-bold text-sky-400';
+          victimDesc.innerText = 'The Traitors attempted a murder in the night, but a Shield blocked the attack!';
+        } else {
+          iconEl.innerText = '☠️';
+          victimName.innerText = gameState.lastMurdered.name;
+          victimName.className = 'font-cinzel text-2xl font-bold text-red-400';
+          victimDesc.innerText = 'was murdered by the Traitors during the night and will take no further part in the game.';
+        }
       }
 
       if (isHost) {
@@ -718,16 +846,24 @@
     // Start Day Challenge
     function proceedToChallenge() {
       if (!isHost) return;
+      gameState.players.forEach(p => { p.hasShield = false; });
       gameState.currentChallenge = pickRandomChallenge();
       gameState.challengeCompletedBy = [];
+      gameState.challengeSabotagedBy = [];
+      gameState.shieldsAvailable = getChallengeShieldLimit();
+      gameState.shieldsClaimedBy = [];
       gameState.phase = 'CHALLENGE';
       broadcastState();
     }
 
     function rerollChallenge() {
       if (!isHost) return;
+      gameState.players.forEach(p => { p.hasShield = false; });
       gameState.currentChallenge = pickRandomChallenge();
       gameState.challengeCompletedBy = [];
+      gameState.challengeSabotagedBy = [];
+      gameState.shieldsAvailable = getChallengeShieldLimit();
+      gameState.shieldsClaimedBy = [];
       broadcastState();
     }
 
@@ -741,13 +877,72 @@
       document.getElementById('challenge-reward').innerText = `Reward: £${c.reward.toLocaleString()}`;
       document.getElementById('challenge-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
 
+      const totalShields = gameState.shieldsAvailable || 1;
+      const claimedCount = gameState.shieldsClaimedBy.length;
+      const remainingShields = Math.max(0, totalShields - claimedCount);
+
+      document.getElementById('shield-limit-text').innerText = totalShields;
+      document.getElementById('shields-remaining-badge').innerText = `${remainingShields} / ${totalShields} Remaining`;
+
+      const holdersNames = gameState.shieldsClaimedBy
+        .map(id => gameState.players.find(p => p.id === id)?.name)
+        .filter(Boolean);
+      document.getElementById('shield-holders-list').innerText = holdersNames.length > 0 ? holdersNames.join(', ') : 'None yet';
+
+      const me = gameState.players.find(p => p.id === myId);
+      const claimShieldBtn = document.getElementById('claim-shield-btn');
+
+      if (!me.alive) {
+        claimShieldBtn.disabled = true;
+        claimShieldBtn.className = 'w-full py-2.5 bg-slate-800 text-slate-500 text-sm font-bold rounded-xl cursor-not-allowed';
+        claimShieldBtn.innerText = 'Eliminated Players Cannot Claim Shields';
+      } else if (me.hasShield) {
+        claimShieldBtn.disabled = true;
+        claimShieldBtn.className = 'w-full py-2.5 bg-sky-900/70 text-sky-300 border border-sky-500/40 text-sm font-bold rounded-xl cursor-not-allowed';
+        claimShieldBtn.innerText = '✓ You Hold a Shield';
+      } else if (remainingShields <= 0) {
+        claimShieldBtn.disabled = true;
+        claimShieldBtn.className = 'w-full py-2.5 bg-slate-800 text-slate-400 text-sm font-bold rounded-xl cursor-not-allowed';
+        claimShieldBtn.innerText = 'All Shields Claimed for This Challenge';
+      } else {
+        claimShieldBtn.disabled = false;
+        claimShieldBtn.className = 'w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded-xl shadow transition';
+        claimShieldBtn.innerText = `Claim a Shield (${remainingShields} Left)`;
+      }
+
       const aliveCount = gameState.players.filter(p => p.alive).length;
       const doneCount = gameState.challengeCompletedBy.length;
       document.getElementById('challenge-completed-count').innerText = `${doneCount} / ${aliveCount}`;
 
-      const me = gameState.players.find(p => p.id === myId);
+      const sabCount = gameState.challengeSabotagedBy.length;
+      const sabAlert = document.getElementById('sabotage-alert');
+      if (sabCount > 0) {
+        sabAlert.classList.remove('hidden');
+        document.getElementById('sabotage-count-text').innerText = sabCount === 1 ? '1 sabotage' : `${sabCount} sabotages`;
+      } else {
+        sabAlert.classList.add('hidden');
+      }
+
       const completeBtn = document.getElementById('complete-challenge-btn');
       const deadMsg = document.getElementById('challenge-dead-msg');
+      const sabBox = document.getElementById('traitor-sabotage-box');
+      const sabBtn = document.getElementById('sabotage-btn');
+
+      if (me.alive && me.role === 'TRAITOR') {
+        sabBox.classList.remove('hidden');
+        document.getElementById('challenge-sabotage-desc').innerText = c.sabotage;
+        if (gameState.challengeSabotagedBy.includes(myId)) {
+          sabBtn.disabled = true;
+          sabBtn.className = 'w-full py-2.5 bg-slate-800 text-red-400 text-sm font-bold rounded-xl border border-red-800 cursor-not-allowed';
+          sabBtn.innerText = '✓ Mission Sabotaged (-£500)';
+        } else {
+          sabBtn.disabled = false;
+          sabBtn.className = 'w-full py-2.5 bg-red-700 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow transition';
+          sabBtn.innerText = 'Sabotage Mission (-£500 from Pot)';
+        }
+      } else {
+        sabBox.classList.add('hidden');
+      }
 
       if (!me.alive) {
         completeBtn.classList.add('hidden');
@@ -775,6 +970,14 @@
       }
     }
 
+    function claimShield() {
+      if (isHost) {
+        processShieldClaim(myId);
+      } else {
+        hostConn.send({ type: 'CLAIM_SHIELD', playerId: myId });
+      }
+    }
+
     function markChallengeDone() {
       if (isHost) {
         if (!gameState.challengeCompletedBy.includes(myId)) {
@@ -786,13 +989,36 @@
       }
     }
 
+    function triggerSabotage() {
+      if (isHost) {
+        if (!gameState.challengeSabotagedBy.includes(myId)) {
+          gameState.challengeSabotagedBy.push(myId);
+          broadcastState();
+        }
+      } else {
+        hostConn.send({ type: 'CHALLENGE_SABOTAGE', playerId: myId });
+      }
+    }
+
     function proceedToRoundtable() {
       if (!isHost) return;
-      // Add prize pot if at least half of alive players completed the mission
       const aliveCount = gameState.players.filter(p => p.alive).length;
-      if (gameState.challengeCompletedBy.length >= Math.ceil(aliveCount / 2) && gameState.currentChallenge) {
-        gameState.prizePot += gameState.currentChallenge.reward;
+      const passed = gameState.challengeCompletedBy.length >= Math.ceil(aliveCount / 2);
+      const sabCount = gameState.challengeSabotagedBy.length;
+      const baseEarned = passed && gameState.currentChallenge ? gameState.currentChallenge.reward : 0;
+      const penalty = sabCount * 500;
+      const netChange = baseEarned - penalty;
+
+      gameState.prizePot = Math.max(0, gameState.prizePot + netChange);
+
+      if (sabCount > 0) {
+        gameState.lastMissionSummary = `Mission Result: £${baseEarned.toLocaleString()} earned, -£${penalty.toLocaleString()} lost to sabotage! (Running Pot: £${gameState.prizePot.toLocaleString()})`;
+      } else if (passed) {
+        gameState.lastMissionSummary = `Mission Passed! +£${baseEarned.toLocaleString()} added (Running Pot: £${gameState.prizePot.toLocaleString()})`;
+      } else {
+        gameState.lastMissionSummary = `Mission Failed! £0 added (Running Pot: £${gameState.prizePot.toLocaleString()})`;
       }
+
       gameState.phase = 'ROUNDTABLE';
       gameState.dayVotes = {};
       broadcastState();
@@ -801,6 +1027,14 @@
     // Roundtable UI
     function setupRoundtableUI() {
       const me = gameState.players.find(p => p.id === myId);
+      const summaryEl = document.getElementById('roundtable-mission-summary');
+      if (gameState.lastMissionSummary) {
+        summaryEl.innerText = gameState.lastMissionSummary;
+        summaryEl.classList.remove('hidden');
+      } else {
+        summaryEl.classList.add('hidden');
+      }
+
       const optionsEl = document.getElementById('roundtable-options');
       optionsEl.innerHTML = '';
       selectedTarget = null;
