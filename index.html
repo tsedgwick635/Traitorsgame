@@ -494,29 +494,75 @@
     }
 
     function joinRoom() {
-      const nameInput = document.getElementById('player-name-input').value.trim();
-      const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
-      if (!nameInput || !codeInput || codeInput.length !== 4) {
-        return showError('Enter a valid name and 4-letter room code.');
-      }
+  const nameInput = document.getElementById('player-name-input').value.trim();
+  const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
+  if (!nameInput || !codeInput || codeInput.length !== 4) {
+    return showError('Enter a valid name and 4-letter room code.');
+  }
 
-      myName = nameInput;
-      roomCode = codeInput;
-      isHost = false;
+  myName = nameInput;
+  roomCode = codeInput;
+  isHost = false;
 
-      peer = new Peer();
-      peer.on('open', (id) => {
-        myId = id;
-        hostConn = peer.connect(`traitors-${roomCode}`);
-        hostConn.on('open', () => hostConn.send({ type: 'JOIN', name: myName, id: myId }));
-        hostConn.on('data', (data) => handleClientMessage(data));
-        hostConn.on('close', () => {
-          alert('Disconnected from Host.');
-          location.reload();
-        });
-      });
-      peer.on('error', () => showError('Could not find room code. Check and try again.'));
+  const errEl = document.getElementById('welcome-error');
+  errEl.className = 'text-amber-400 text-xs';
+  errEl.innerText = `Connecting to room ${roomCode}...`;
+  errEl.classList.remove('hidden');
+
+  if (peer) peer.destroy();
+
+  peer = new Peer({
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
     }
+  });
+
+  const timeout = setTimeout(() => {
+    errEl.className = 'text-red-400 text-xs';
+    errEl.innerText = 'Connection timed out. Try putting both devices on the same Wi-Fi, or the Host may need to refresh and create a new room.';
+  }, 10000);
+
+  peer.on('open', (id) => {
+    myId = id;
+    errEl.innerText = `Found network. Reaching host traitors-${roomCode}...`;
+    hostConn = peer.connect(`traitors-${roomCode}`, { reliable: true });
+
+    hostConn.on('open', () => {
+      clearTimeout(timeout);
+      errEl.innerText = 'Connected! Joining lobby...';
+      hostConn.send({ type: 'JOIN', name: myName, id: myId });
+    });
+
+    hostConn.on('data', (data) => {
+      clearTimeout(timeout);
+      handleClientMessage(data);
+    });
+
+    hostConn.on('error', (err) => {
+      clearTimeout(timeout);
+      errEl.className = 'text-red-400 text-xs';
+      errEl.innerText = `Connection error: ${err.type || err}`;
+    });
+
+    hostConn.on('close', () => {
+      clearTimeout(timeout);
+      errEl.className = 'text-red-400 text-xs';
+      errEl.innerText = 'Disconnected from Host.';
+    });
+  });
+
+  peer.on('error', (err) => {
+    clearTimeout(timeout);
+    errEl.className = 'text-red-400 text-xs';
+    errEl.innerText = err.type === 'peer-unavailable'
+      ? `Room ${roomCode} not found. Double-check the code and make sure the Host screen is still open.`
+      : `Peer error: ${err.type}`;
+  });
+}
+
 
     function showError(msg) {
       const errEl = document.getElementById('welcome-error');
