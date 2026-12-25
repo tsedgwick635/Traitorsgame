@@ -341,12 +341,37 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 24, 2026 at 15:28 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 25, 2026 at 18:34 GMT</span></p>
     </footer>
 
   </main>
 
   <script>
+    const PEER_CONFIG = {
+      debug: 2,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          {
+            urls: 'turn:openrelay.metered.ca:80',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          }
+        ]
+      }
+    };
+
     const CHALLENGES = [
       { icon: "🔍", difficulty: "Easy", title: "Colour Scavenger Hunt", desc: "Find 3 objects around your home that are gold, yellow, or red and show or describe them within 60 seconds.", canSabotage: true, sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.", reward: 800 },
       { icon: "🗣️", difficulty: "Easy", title: "Tongue Twister Trial", desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling.", canSabotage: false, reward: 800 },
@@ -415,10 +440,10 @@
       recruitmentAvailable: false,
       players: [],
       nightVotes: {},
-      nightTiedTargetIds: [], // Restricts night target choices during a tie revote
+      nightTiedTargetIds: [],
       nightRevoteDone: false,
       dayVotes: {},
-      tiedTargetIds: [], // Restricts round table choices to tied players only during a revote
+      tiedTargetIds: [],
       revoteDone: false,
       finalChoices: {},
       finalVoteActive: false,
@@ -479,93 +504,96 @@
       isHost = true;
       roomCode = generateCode();
 
-      peer = new Peer(`traitors-${roomCode}`);
+      const errEl = document.getElementById('welcome-error');
+      errEl.className = 'text-amber-400 text-xs';
+      errEl.innerText = `Creating room ${roomCode}...`;
+      errEl.classList.remove('hidden');
+
+      if (peer) peer.destroy();
+
+      peer = new Peer(`traitors-${roomCode}`, PEER_CONFIG);
       peer.on('open', (id) => {
         myId = id;
-        gameState.players.push({ id: myId, name: myName, isHost: true, alive: true, role: null, hasShield: false });
+        errEl.classList.add('hidden');
+        gameState.players = [{ id: myId, name: myName, isHost: true, alive: true, role: null, hasShield: false }];
         setupHostHandlers();
         updateLobbyUI();
         showScreen('lobby');
       });
       peer.on('error', (err) => {
         if (err.type === 'unavailable-id') createRoom();
-        else showError('Connection error. Try again.');
+        else showError(`Connection error: ${err.type || err}. Try again.`);
       });
     }
 
     function joinRoom() {
-  const nameInput = document.getElementById('player-name-input').value.trim();
-  const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
-  if (!nameInput || !codeInput || codeInput.length !== 4) {
-    return showError('Enter a valid name and 4-letter room code.');
-  }
+      const nameInput = document.getElementById('player-name-input').value.trim();
+      const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
+      if (!nameInput || !codeInput || codeInput.length !== 4) {
+        return showError('Enter a valid name and 4-letter room code.');
+      }
 
-  myName = nameInput;
-  roomCode = codeInput;
-  isHost = false;
+      myName = nameInput;
+      roomCode = codeInput;
+      isHost = false;
 
-  const errEl = document.getElementById('welcome-error');
-  errEl.className = 'text-amber-400 text-xs';
-  errEl.innerText = `Connecting to room ${roomCode}...`;
-  errEl.classList.remove('hidden');
+      const errEl = document.getElementById('welcome-error');
+      errEl.className = 'text-amber-400 text-xs';
+      errEl.innerText = `Connecting to room ${roomCode}...`;
+      errEl.classList.remove('hidden');
 
-  if (peer) peer.destroy();
+      if (peer) peer.destroy();
 
-  peer = new Peer({
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
+      peer = new Peer(PEER_CONFIG);
+
+      const timeout = setTimeout(() => {
+        errEl.className = 'text-red-400 text-xs';
+        errEl.innerText = 'Connection timed out. Try putting both devices on the same Wi-Fi, or ask the Host to refresh and create a new room.';
+      }, 15000);
+
+      peer.on('open', (id) => {
+        myId = id;
+        errEl.innerText = `Found network. Reaching host traitors-${roomCode}...`;
+        hostConn = peer.connect(`traitors-${roomCode}`, { reliable: true });
+
+        hostConn.on('open', () => {
+          clearTimeout(timeout);
+          errEl.innerText = 'Connected! Joining lobby...';
+          hostConn.send({ type: 'JOIN', name: myName, id: myId });
+        });
+
+        hostConn.on('data', (data) => {
+          clearTimeout(timeout);
+          errEl.classList.add('hidden');
+          handleClientMessage(data);
+        });
+
+        hostConn.on('error', (err) => {
+          clearTimeout(timeout);
+          errEl.className = 'text-red-400 text-xs';
+          errEl.innerText = `Connection error: ${err.type || err}`;
+        });
+
+        hostConn.on('close', () => {
+          clearTimeout(timeout);
+          errEl.className = 'text-red-400 text-xs';
+          errEl.innerText = 'Disconnected from Host.';
+          errEl.classList.remove('hidden');
+        });
+      });
+
+      peer.on('error', (err) => {
+        clearTimeout(timeout);
+        errEl.className = 'text-red-400 text-xs';
+        errEl.innerText = err.type === 'peer-unavailable'
+          ? `Room ${roomCode} not found. Double-check the code and make sure the Host screen is still open.`
+          : `Peer error: ${err.type || err}`;
+      });
     }
-  });
-
-  const timeout = setTimeout(() => {
-    errEl.className = 'text-red-400 text-xs';
-    errEl.innerText = 'Connection timed out. Try putting both devices on the same Wi-Fi, or the Host may need to refresh and create a new room.';
-  }, 10000);
-
-  peer.on('open', (id) => {
-    myId = id;
-    errEl.innerText = `Found network. Reaching host traitors-${roomCode}...`;
-    hostConn = peer.connect(`traitors-${roomCode}`, { reliable: true });
-
-    hostConn.on('open', () => {
-      clearTimeout(timeout);
-      errEl.innerText = 'Connected! Joining lobby...';
-      hostConn.send({ type: 'JOIN', name: myName, id: myId });
-    });
-
-    hostConn.on('data', (data) => {
-      clearTimeout(timeout);
-      handleClientMessage(data);
-    });
-
-    hostConn.on('error', (err) => {
-      clearTimeout(timeout);
-      errEl.className = 'text-red-400 text-xs';
-      errEl.innerText = `Connection error: ${err.type || err}`;
-    });
-
-    hostConn.on('close', () => {
-      clearTimeout(timeout);
-      errEl.className = 'text-red-400 text-xs';
-      errEl.innerText = 'Disconnected from Host.';
-    });
-  });
-
-  peer.on('error', (err) => {
-    clearTimeout(timeout);
-    errEl.className = 'text-red-400 text-xs';
-    errEl.innerText = err.type === 'peer-unavailable'
-      ? `Room ${roomCode} not found. Double-check the code and make sure the Host screen is still open.`
-      : `Peer error: ${err.type}`;
-  });
-}
-
 
     function showError(msg) {
       const errEl = document.getElementById('welcome-error');
+      errEl.className = 'text-red-400 text-xs';
       errEl.innerText = msg;
       errEl.classList.remove('hidden');
     }
@@ -575,6 +603,13 @@
         conn.on('data', (data) => handleHostMessage(conn, data));
         conn.on('close', () => {
           gameState.players = gameState.players.filter(p => p.id !== conn.peer);
+          delete connections[conn.peer];
+
+          if (gameState.phase === 'NIGHT') {
+            checkNightVotesComplete();
+          } else if (gameState.phase === 'ROUNDTABLE') {
+            checkDayVotesComplete();
+          }
           broadcastState();
           updateLobbyUI();
         });
@@ -660,7 +695,11 @@
     }
 
     function broadcastState() {
-      Object.values(connections).forEach(conn => conn.send({ type: 'STATE_UPDATE', state: gameState }));
+      Object.values(connections).forEach(conn => {
+        if (conn && conn.open) {
+          conn.send({ type: 'STATE_UPDATE', state: gameState });
+        }
+      });
       syncUI();
     }
 
@@ -798,7 +837,11 @@
     }
 
     function setTraitorNightMode(mode) {
-      traitorNightMode = mode;
+      if (gameState.nightTiedTargetIds && gameState.nightTiedTargetIds.length > 0) {
+        traitorNightMode = 'MURDER';
+      } else {
+        traitorNightMode = mode;
+      }
       selectedTarget = null;
       renderNightTargetList();
     }
@@ -834,11 +877,12 @@
       if (me.role === 'TRAITOR') {
         faithfulView.classList.add('hidden');
         traitorView.classList.remove('hidden');
-        document.getElementById('submit-murder-btn').disabled = false;
-        selectedTarget = null;
+        const submitBtn = document.getElementById('submit-murder-btn');
+        submitBtn.disabled = Boolean(gameState.nightVotes[myId]);
 
+        const isNightRevote = Array.isArray(gameState.nightTiedTargetIds) && gameState.nightTiedTargetIds.length > 0;
         const toggleEl = document.getElementById('traitor-mode-toggle');
-        const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && (!gameState.nightTiedTargetIds || gameState.nightTiedTargetIds.length === 0);
+        const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && !isNightRevote;
         if (canRecruit) {
           toggleEl.classList.remove('hidden');
         } else {
@@ -854,9 +898,9 @@
     }
 
     function renderNightTargetList() {
-      const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2;
-      const isRecruit = canRecruit && traitorNightMode === 'RECRUIT';
       const isNightRevote = Array.isArray(gameState.nightTiedTargetIds) && gameState.nightTiedTargetIds.length > 0;
+      const canRecruit = gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && !isNightRevote;
+      const isRecruit = canRecruit && traitorNightMode === 'RECRUIT';
       const modeMurderBtn = document.getElementById('mode-murder-btn');
       const modeRecruitBtn = document.getElementById('mode-recruit-btn');
       const labelEl = document.getElementById('night-action-label');
@@ -868,7 +912,7 @@
         modeRecruitBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-amber-950/60 border-amber-400 text-amber-200 ring-2 ring-amber-400/60';
         labelEl.innerText = 'Traitor Recruitment: Select a Faithful to Recruit';
         hintEl.innerText = 'Recruiting converts this Faithful into a Traitor instead of murdering them.';
-        submitBtn.innerText = 'Confirm Traitor Recruitment';
+        submitBtn.innerText = gameState.nightVotes[myId] ? 'Choice Submitted' : 'Confirm Traitor Recruitment';
       } else {
         traitorNightMode = 'MURDER';
         modeMurderBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200 ring-2 ring-red-500/60';
@@ -879,7 +923,7 @@
         hintEl.innerText = isNightRevote
           ? 'Traitors tied on the last vote—choose between the tied players only.'
           : 'Note: If a target holds a Shield, their shield will protect them from murder.';
-        submitBtn.innerText = 'Confirm Murder Target';
+        submitBtn.innerText = gameState.nightVotes[myId] ? 'Choice Submitted' : 'Confirm Murder Target';
       }
 
       const optionsEl = document.getElementById('murder-options');
@@ -888,6 +932,10 @@
       let candidates = gameState.players.filter(p => p.alive && p.role === 'FAITHFUL');
       if (isNightRevote) {
         candidates = candidates.filter(p => gameState.nightTiedTargetIds.includes(p.id));
+      }
+
+      if (selectedTarget && !candidates.some(p => p.id === selectedTarget)) {
+        selectedTarget = null;
       }
 
       candidates.forEach(p => {
@@ -923,7 +971,8 @@
 
     function submitMurderVote() {
       if (!selectedTarget) return alert('Select a target first!');
-      const action = (gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && traitorNightMode === 'RECRUIT') ? 'RECRUIT' : 'MURDER';
+      const isNightRevote = Array.isArray(gameState.nightTiedTargetIds) && gameState.nightTiedTargetIds.length > 0;
+      const action = (gameState.recruitmentAvailable && gameState.initialTraitorCount >= 2 && !isNightRevote && traitorNightMode === 'RECRUIT') ? 'RECRUIT' : 'MURDER';
       if (isHost) {
         gameState.nightVotes[myId] = { action, targetId: selectedTarget };
         checkNightVotesComplete();
@@ -1265,6 +1314,10 @@
       const optionsEl = document.getElementById('roundtable-options');
       optionsEl.innerHTML = '';
 
+      if (selectedTarget && !candidates.some(p => p.id === selectedTarget)) {
+        selectedTarget = null;
+      }
+
       candidates.forEach(p => {
         const isSelected = selectedTarget === p.id;
         const btn = document.createElement('button');
@@ -1355,14 +1408,14 @@
           : 'Vote for the player you believe is a Traitor.';
       }
 
-      selectedTarget = null;
-      document.getElementById('submit-banish-btn').classList.remove('hidden');
-      document.getElementById('submit-banish-btn').disabled = false;
-      document.getElementById('submit-banish-btn').innerText = isTieRevote ? 'Cast Revote' : 'Cast Banishment Vote';
+      const submitBtn = document.getElementById('submit-banish-btn');
+      const alreadyVoted = Boolean(gameState.dayVotes[myId]);
+      submitBtn.classList.remove('hidden');
+      submitBtn.disabled = alreadyVoted;
+      submitBtn.innerText = alreadyVoted ? 'Vote Submitted' : (isTieRevote ? 'Cast Revote' : 'Cast Banishment Vote');
 
       let candidates = alivePlayers.filter(p => p.id !== myId);
       if (isTieRevote) {
-        // Only allow picking players who were tied (excluding oneself if somehow tied with self)
         candidates = alivePlayers.filter(p => gameState.tiedTargetIds.includes(p.id) && p.id !== myId);
       }
       renderBanishCandidateList(candidates, isTieRevote);
@@ -1399,6 +1452,9 @@
           const aliveTraitors = alivePlayers.filter(p => p.role === 'TRAITOR');
           gameState.winner = aliveTraitors.length > 0 ? 'TRAITORS' : 'FAITHFUL';
           gameState.phase = 'GAMEOVER';
+          gameState.finalVoteActive = false;
+          gameState.tiedTargetIds = [];
+          gameState.revoteDone = false;
           broadcastState();
         } else {
           gameState.dayVotes = {};
@@ -1421,6 +1477,9 @@
       gameState.winner = winnerRole;
       gameState.finalPauseSecondsLeft = 7;
       gameState.phase = 'BANISHMENT';
+      gameState.finalVoteActive = false;
+      gameState.tiedTargetIds = [];
+      gameState.revoteDone = false;
       broadcastState();
 
       finalPauseTimer = setInterval(() => {
@@ -1464,7 +1523,6 @@
           .filter(([, count]) => count === maxVotes)
           .map(([tId]) => tId);
 
-        // If there is a tie and we haven't already done a revote for this round table, do a revote restricting choices to tied players
         if (tiedIds.length > 1 && !gameState.revoteDone) {
           gameState.tiedTargetIds = tiedIds;
           gameState.revoteDone = true;
@@ -1564,6 +1622,9 @@
       gameState.nightVotes = {};
       gameState.nightTiedTargetIds = [];
       gameState.nightRevoteDone = false;
+      gameState.finalVoteActive = false;
+      gameState.tiedTargetIds = [];
+      gameState.revoteDone = false;
       broadcastState();
     }
 
