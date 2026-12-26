@@ -337,11 +337,11 @@
         </div>
       </div>
 
-      <!-- Final Round Decision: Vote Again or End Game -->
+      <!-- Final Round Decision: Majority Vote Again or End Game (Ties Default to Vote Again) -->
       <div id="roundtable-final-box" class="space-y-3 hidden text-left">
         <div class="p-4 bg-amber-950/30 border border-amber-500/30 rounded-xl text-xs text-amber-200 space-y-1">
           <p class="font-bold uppercase tracking-wider text-amber-300">Final Round Decision</p>
-          <p>Remaining players decide whether there are still Traitors among you: choose <strong>Vote Again</strong> to banish another player, or <strong>End Game</strong> if you believe no Traitors remain (or to end the final showdown). If <strong>End Game</strong> passes: any surviving Traitor wins the pot, or surviving Faithful split it!</p>
+          <p>Decide by majority whether any Traitors remain: choose <strong>Vote Again</strong> to banish another player, or <strong>End Game</strong> if you believe all remaining players are Faithful. An exact tie cannot end the game and defaults to <strong>Vote Again</strong>.</p>
         </div>
         <button id="final-vote-again-btn" onclick="submitFinalDecision('VOTE_AGAIN')" class="w-full py-3.5 bg-red-700 hover:bg-red-600 text-white font-bold rounded-xl shadow-lg transition">
           Vote Again (Banish)
@@ -400,7 +400,7 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:42 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:52 GMT</span></p>
     </footer>
 
   </main>
@@ -1477,7 +1477,7 @@
         standardBox.classList.add('hidden');
         finalBox.classList.remove('hidden');
         headingEl.innerText = 'Final Round';
-        subtextEl.innerText = 'Decide whether any Traitors remain or end the game if you believe all remaining players are Faithful.';
+        subtextEl.innerText = 'Majority rules: End Game only wins if more players choose End Game than Vote Again (ties default to Vote Again).';
 
         const myChoice = gameState.finalChoices[myId];
         const voteAgainBtn = document.getElementById('final-vote-again-btn');
@@ -1584,14 +1584,33 @@
     function processFinalDecision(playerId, choice) {
       if (!isHost) return;
       const alivePlayers = gameState.players.filter(p => p.alive);
-      if (alivePlayers.length < 2) return;
+      if (alivePlayers.length === 0) return;
       if (!alivePlayers.some(p => p.id === playerId)) return;
 
       gameState.finalChoices[playerId] = choice;
 
       if (alivePlayers.every(p => gameState.finalChoices[p.id])) {
-        const choices = alivePlayers.map(p => gameState.finalChoices[p.id]);
-        if (choices.every(c => c === 'END_GAME')) {
+        if (alivePlayers.length === 1) {
+          const solo = alivePlayers[0];
+          gameState.winner = solo.role === 'TRAITOR' ? 'TRAITORS' : 'FAITHFUL';
+          gameState.phase = 'GAMEOVER';
+          gameState.finalVoteActive = false;
+          gameState.finalRoundActive = false;
+          gameState.tiedTargetIds = [];
+          gameState.revoteDone = false;
+          broadcastState();
+          return;
+        }
+
+        let endGameCount = 0;
+        let voteAgainCount = 0;
+        alivePlayers.forEach(p => {
+          if (gameState.finalChoices[p.id] === 'END_GAME') endGameCount += 1;
+          else voteAgainCount += 1;
+        });
+
+        // Ties cannot end the game and always default to Vote Again
+        if (endGameCount > voteAgainCount) {
           const aliveTraitors = alivePlayers.filter(p => p.role === 'TRAITOR');
           gameState.winner = aliveTraitors.length > 0 ? 'TRAITORS' : 'FAITHFUL';
           gameState.phase = 'GAMEOVER';
@@ -1599,7 +1618,6 @@
           gameState.finalRoundActive = false;
           gameState.tiedTargetIds = [];
           gameState.revoteDone = false;
-          broadcastState();
         } else {
           gameState.dayVotes = {};
           gameState.finalChoices = {};
@@ -1608,8 +1626,8 @@
           gameState.tiedTargetIds = [];
           gameState.revoteDone = false;
           selectedTarget = null;
-          broadcastState();
         }
+        broadcastState();
       } else {
         broadcastState();
       }
