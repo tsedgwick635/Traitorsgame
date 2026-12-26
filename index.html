@@ -337,17 +337,17 @@
         </div>
       </div>
 
-      <!-- Final 2 Players Choice: Vote Again or End Game -->
+      <!-- Final Round Decision: Vote Again or End Game -->
       <div id="roundtable-final-box" class="space-y-3 hidden text-left">
         <div class="p-4 bg-amber-950/30 border border-amber-500/30 rounded-xl text-xs text-amber-200 space-y-1">
-          <p class="font-bold uppercase tracking-wider text-amber-300">Final Two Decision</p>
-          <p>Both remaining players can choose to <strong>Vote Again</strong> to banish the other, or <strong>End Game (Keep Both)</strong>. If both choose to end the game: any Traitor left wins the pot, or remaining Faithful split it!</p>
+          <p class="font-bold uppercase tracking-wider text-amber-300">Final Round Decision</p>
+          <p>Remaining players decide whether there are still Traitors among you: choose <strong>Vote Again</strong> to banish another player, or <strong>End Game</strong> if you believe no Traitors remain (or to end the final showdown). If <strong>End Game</strong> passes: any surviving Traitor wins the pot, or surviving Faithful split it!</p>
         </div>
         <button id="final-vote-again-btn" onclick="submitFinalDecision('VOTE_AGAIN')" class="w-full py-3.5 bg-red-700 hover:bg-red-600 text-white font-bold rounded-xl shadow-lg transition">
           Vote Again (Banish)
         </button>
         <button id="final-end-game-btn" onclick="submitFinalDecision('END_GAME')" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition">
-          End Game (Keep Both)
+          End Game (All Faithful / Final)
         </button>
         <p id="final-choice-status" class="text-xs text-slate-400 text-center italic"></p>
       </div>
@@ -400,7 +400,7 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:32 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:42 GMT</span></p>
     </footer>
 
   </main>
@@ -493,6 +493,7 @@
       revoteDone: false,
       finalChoices: {},
       finalVoteActive: false,
+      finalRoundActive: false,
       lastMurdered: null,
       lastBanished: null,
       lastBanishedRoleHidden: false,
@@ -524,6 +525,8 @@
         dayVotes: s.dayVotes || {},
         tiedTargetIds: Array.isArray(s.tiedTargetIds) ? s.tiedTargetIds : [],
         finalChoices: s.finalChoices || {},
+        finalVoteActive: Boolean(s.finalVoteActive),
+        finalRoundActive: Boolean(s.finalRoundActive),
         usedChallengeIndices: Array.isArray(s.usedChallengeIndices) ? s.usedChallengeIndices : [],
         challengeCompletedBy: Array.isArray(s.challengeCompletedBy) ? s.challengeCompletedBy : [],
         challengeSabotageTaskDoneBy: Array.isArray(s.challengeSabotageTaskDoneBy) ? s.challengeSabotageTaskDoneBy : [],
@@ -849,6 +852,7 @@
       gameState.finalPauseSecondsLeft = 0;
       gameState.finalChoices = {};
       gameState.finalVoteActive = false;
+      gameState.finalRoundActive = false;
       gameState.tiedTargetIds = [];
       gameState.revoteDone = false;
       gameState.nightTiedTargetIds = [];
@@ -1110,12 +1114,16 @@
 
         gameState.players.forEach(p => { p.hasShield = false; });
 
-        const aliveTraitorsAfter = gameState.players.filter(p => p.alive && p.role === 'TRAITOR');
-        const aliveFaithfulAfter = gameState.players.filter(p => p.alive && p.role === 'FAITHFUL');
-
-        if (aliveTraitorsAfter.length >= aliveFaithfulAfter.length && aliveTraitorsAfter.length > 0) {
-          gameState.winner = 'TRAITORS';
-          gameState.phase = 'GAMEOVER';
+        const aliveAfterNight = gameState.players.filter(p => p.alive);
+        if (aliveAfterNight.length <= 2) {
+          gameState.finalRoundActive = true;
+          gameState.phase = 'ROUNDTABLE';
+          gameState.dayVotes = {};
+          gameState.finalChoices = {};
+          gameState.finalVoteActive = false;
+          gameState.tiedTargetIds = [];
+          gameState.revoteDone = false;
+          selectedTarget = null;
         } else {
           gameState.phase = 'BREAKFAST';
         }
@@ -1387,6 +1395,7 @@
       gameState.dayVotes = {};
       gameState.finalChoices = {};
       gameState.finalVoteActive = false;
+      gameState.finalRoundActive = false;
       gameState.tiedTargetIds = [];
       gameState.revoteDone = false;
       selectedTarget = null;
@@ -1439,7 +1448,7 @@
     function setupRoundtableUI() {
       const me = gameState.players.find(p => p.id === myId);
       const alivePlayers = gameState.players.filter(p => p.alive);
-      const isFinalTwo = alivePlayers.length === 2 && !gameState.finalVoteActive && (!gameState.tiedTargetIds || gameState.tiedTargetIds.length === 0);
+      const isFinalDecision = (alivePlayers.length === 2 || gameState.finalRoundActive) && !gameState.finalVoteActive && (!gameState.tiedTargetIds || gameState.tiedTargetIds.length === 0);
 
       const summaryEl = document.getElementById('roundtable-mission-summary');
       if (gameState.lastMissionSummary) {
@@ -1464,29 +1473,30 @@
         chalkboardEl.classList.add('hidden');
         document.getElementById('roundtable-options').innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">You have been eliminated and can no longer vote.</p>';
         document.getElementById('submit-banish-btn').classList.add('hidden');
-      } else if (isFinalTwo) {
+      } else if (isFinalDecision) {
         standardBox.classList.add('hidden');
         finalBox.classList.remove('hidden');
-        headingEl.innerText = 'Final Round Table';
-        subtextEl.innerText = 'Two players remain. Choose whether to vote again or end the game and keep both.';
+        headingEl.innerText = 'Final Round';
+        subtextEl.innerText = 'Decide whether any Traitors remain or end the game if you believe all remaining players are Faithful.';
 
         const myChoice = gameState.finalChoices[myId];
         const voteAgainBtn = document.getElementById('final-vote-again-btn');
         const endGameBtn = document.getElementById('final-end-game-btn');
         const statusEl = document.getElementById('final-choice-status');
+        const decidedCount = alivePlayers.filter(p => Boolean(gameState.finalChoices[p.id])).length;
 
         if (myChoice) {
           voteAgainBtn.disabled = true;
           endGameBtn.disabled = true;
           voteAgainBtn.classList.add('opacity-50', 'cursor-not-allowed');
           endGameBtn.classList.add('opacity-50', 'cursor-not-allowed');
-          statusEl.innerText = `You chose: ${myChoice === 'VOTE_AGAIN' ? 'Vote Again (Banish)' : 'End Game (Keep Both)'}. Waiting for the other player...`;
+          statusEl.innerText = `You chose: ${myChoice === 'VOTE_AGAIN' ? 'Vote Again (Banish)' : 'End Game (All Faithful / Final)'}. (${decidedCount}/${alivePlayers.length} decided)`;
         } else {
           voteAgainBtn.disabled = false;
           endGameBtn.disabled = false;
           voteAgainBtn.classList.remove('opacity-50', 'cursor-not-allowed');
           endGameBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-          statusEl.innerText = '';
+          statusEl.innerText = decidedCount > 0 ? `${decidedCount}/${alivePlayers.length} players have chosen.` : '';
         }
       } else {
         standardBox.classList.remove('hidden');
@@ -1502,7 +1512,7 @@
         } else {
           headingEl.innerText = 'Cast Your Vote';
           subtextEl.innerText = alivePlayers.length <= 4
-            ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
+            ? 'Final round stretch: banished roles will NOT be revealed until the game ends.'
             : 'Vote for the player you believe is a Traitor.';
         }
 
@@ -1531,7 +1541,7 @@
         }
       }
 
-      if (isHost && !isFinalTwo) {
+      if (isHost && !isFinalDecision) {
         const votedCount = alivePlayers.filter(p => Boolean(gameState.dayVotes[p.id])).length;
         const allVoted = alivePlayers.length > 0 && votedCount >= alivePlayers.length;
         hostControlsEl.classList.remove('hidden');
@@ -1574,7 +1584,7 @@
     function processFinalDecision(playerId, choice) {
       if (!isHost) return;
       const alivePlayers = gameState.players.filter(p => p.alive);
-      if (alivePlayers.length !== 2) return;
+      if (alivePlayers.length < 2) return;
       if (!alivePlayers.some(p => p.id === playerId)) return;
 
       gameState.finalChoices[playerId] = choice;
@@ -1586,6 +1596,7 @@
           gameState.winner = aliveTraitors.length > 0 ? 'TRAITORS' : 'FAITHFUL';
           gameState.phase = 'GAMEOVER';
           gameState.finalVoteActive = false;
+          gameState.finalRoundActive = false;
           gameState.tiedTargetIds = [];
           gameState.revoteDone = false;
           broadcastState();
@@ -1593,6 +1604,7 @@
           gameState.dayVotes = {};
           gameState.finalChoices = {};
           gameState.finalVoteActive = true;
+          gameState.finalRoundActive = false;
           gameState.tiedTargetIds = [];
           gameState.revoteDone = false;
           selectedTarget = null;
@@ -1611,6 +1623,7 @@
       gameState.finalPauseSecondsLeft = 7;
       gameState.phase = 'BANISHMENT';
       gameState.finalVoteActive = false;
+      gameState.finalRoundActive = false;
       gameState.tiedTargetIds = [];
       gameState.revoteDone = false;
       broadcastState();
@@ -1666,6 +1679,7 @@
         }
 
         const banishedId = tiedIds[Math.floor(Math.random() * tiedIds.length)];
+        const wasFinalBanishVote = Boolean(gameState.finalVoteActive);
         gameState.tiedTargetIds = [];
         gameState.revoteDone = false;
         gameState.finalVoteActive = false;
@@ -1680,31 +1694,16 @@
 
         const remainingPlayers = gameState.players.filter(p => p.alive);
         const aliveTraitors = remainingPlayers.filter(p => p.role === 'TRAITOR');
-        const aliveFaithful = remainingPlayers.filter(p => p.role === 'FAITHFUL');
 
-        if (banishedWasTraitor && gameState.initialTraitorCount <= 1) {
-          if (isFinalRounds) {
-            startFinalRoundsPause('FAITHFUL');
-            return;
-          }
-          gameState.winner = 'FAITHFUL';
-          gameState.phase = 'GAMEOVER';
-        } else if (isFinalRounds && aliveTraitors.length === 0) {
-          startFinalRoundsPause('FAITHFUL');
-          return;
-        } else if (banishedWasTraitor && gameState.initialTraitorCount >= 2 && aliveTraitors.length > 0) {
+        if (banishedWasTraitor && gameState.initialTraitorCount >= 2 && aliveTraitors.length > 0) {
           gameState.recruitmentAvailable = true;
-          gameState.phase = 'BANISHMENT';
-        } else if (remainingPlayers.length <= 1) {
-          gameState.winner = aliveTraitors.length > 0 ? 'TRAITORS' : 'FAITHFUL';
-          gameState.phase = 'GAMEOVER';
-        } else if (aliveTraitors.length >= aliveFaithful.length && aliveTraitors.length > 0) {
-          gameState.winner = 'TRAITORS';
-          gameState.phase = 'GAMEOVER';
-        } else {
-          gameState.phase = 'BANISHMENT';
         }
 
+        if (wasFinalBanishVote || remainingPlayers.length <= 2) {
+          gameState.finalRoundActive = true;
+        }
+
+        gameState.phase = 'BANISHMENT';
         broadcastState();
       } else {
         broadcastState();
@@ -1720,7 +1719,7 @@
         nameEl.innerText = gameState.lastBanished.name;
         if (gameState.lastBanishedRoleHidden) {
           identityEl.className = 'p-4 rounded-xl font-bold text-base border border-slate-600 bg-slate-900/80 text-slate-300';
-          identityEl.innerText = 'Final two rounds: Identity is NOT revealed.';
+          identityEl.innerText = 'Final round stretch: Identity is NOT revealed.';
         } else if (gameState.lastBanished.role === 'TRAITOR') {
           identityEl.className = 'p-4 rounded-xl font-bold text-lg border border-red-500 bg-red-950/40 text-red-400';
           identityEl.innerText = 'I am a TRAITOR.';
@@ -1731,7 +1730,7 @@
       }
 
       if (gameState.finalPauseSecondsLeft && gameState.finalPauseSecondsLeft > 0) {
-        pauseMsgEl.innerText = `All Traitors eliminated in the final rounds — moving to final result in ${gameState.finalPauseSecondsLeft}s...`;
+        pauseMsgEl.innerText = `Moving to final result in ${gameState.finalPauseSecondsLeft}s...`;
         pauseMsgEl.classList.remove('hidden');
         document.getElementById('next-round-btn').classList.add('hidden');
         document.getElementById('waiting-nextround-msg').classList.add('hidden');
@@ -1739,11 +1738,13 @@
       }
 
       pauseMsgEl.classList.add('hidden');
+      const nextBtn = document.getElementById('next-round-btn');
       if (isHost) {
-        document.getElementById('next-round-btn').classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+        nextBtn.innerText = gameState.finalRoundActive ? 'Proceed to Final Round Decision' : 'Continue to Next Night';
         document.getElementById('waiting-nextround-msg').classList.add('hidden');
       } else {
-        document.getElementById('next-round-btn').classList.add('hidden');
+        nextBtn.classList.add('hidden');
         document.getElementById('waiting-nextround-msg').classList.remove('hidden');
       }
     }
@@ -1752,14 +1753,21 @@
       if (!isHost) return;
       traitorNightMode = 'MURDER';
       selectedTarget = null;
-      gameState.nightCount = (gameState.nightCount || 1) + 1;
-      gameState.phase = 'NIGHT';
-      gameState.nightVotes = {};
-      gameState.nightTiedTargetIds = [];
-      gameState.nightRevoteDone = false;
+      gameState.dayVotes = {};
+      gameState.finalChoices = {};
       gameState.finalVoteActive = false;
       gameState.tiedTargetIds = [];
       gameState.revoteDone = false;
+
+      if (gameState.finalRoundActive) {
+        gameState.phase = 'ROUNDTABLE';
+      } else {
+        gameState.nightCount = (gameState.nightCount || 1) + 1;
+        gameState.phase = 'NIGHT';
+        gameState.nightVotes = {};
+        gameState.nightTiedTargetIds = [];
+        gameState.nightRevoteDone = false;
+      }
       broadcastState();
     }
 
@@ -1776,7 +1784,7 @@
         banner.className = 'p-6 rounded-2xl border border-emerald-500 bg-emerald-950/30 space-y-3';
         title.innerText = 'THE FAITHFUL WIN';
         title.className = 'font-cinzel text-3xl font-black text-emerald-400';
-        desc.innerText = 'No Traitors remain at the end of the game!';
+        desc.innerText = 'The final round ended with no remaining Traitors!';
         if (remainingPlayers.length > 0) {
           const share = Math.floor(gameState.prizePot / remainingPlayers.length);
           const names = remainingPlayers.map(p => p.name).join(' & ');
@@ -1788,7 +1796,7 @@
         banner.className = 'p-6 rounded-2xl border border-red-500 bg-red-950/30 space-y-3';
         title.innerText = 'THE TRAITORS WIN';
         title.className = 'font-cinzel text-3xl font-black text-red-500';
-        desc.innerText = 'A Traitor survived to the end and claimed the prize pot!';
+        desc.innerText = 'A Traitor survived to the end of the final round and claimed the prize pot!';
         const survivingTraitors = remainingPlayers.filter(p => p.role === 'TRAITOR');
         if (survivingTraitors.length > 0) {
           const share = Math.floor(gameState.prizePot / survivingTraitors.length);
