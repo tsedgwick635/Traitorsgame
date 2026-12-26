@@ -113,6 +113,10 @@
         <div id="role-icon" class="text-5xl">🗡️</div>
         <h3 id="role-title" class="font-cinzel text-3xl font-black tracking-widest text-red-500">TRAITOR</h3>
         <p id="role-desc" class="text-sm text-slate-300">You must work with your fellow Traitor to eliminate the Faithful without getting caught.</p>
+        <div id="role-fellow-traitors" class="hidden mt-4 p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-xs text-red-200">
+          <span class="uppercase tracking-wider font-bold text-red-400 block mb-1">Fellow Traitors</span>
+          <span id="role-fellow-traitors-list" class="font-semibold"></span>
+        </div>
       </div>
 
       <button id="ack-role-btn" onclick="acknowledgeRole()" class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold rounded-xl transition">
@@ -135,6 +139,10 @@
         <div class="text-4xl">🕯️</div>
         <h3 class="font-cinzel text-xl font-bold text-indigo-200">No Murder on the First Night</h3>
         <p class="text-sm text-slate-300">The first night is quiet—no player can be murdered yet. Traitors may confer privately, and murders begin on Night 2.</p>
+        <div id="night1-fellow-traitors" class="hidden p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-xs text-red-200">
+          <span class="uppercase tracking-wider font-bold text-red-400 block mb-1">Fellow Traitors</span>
+          <span id="night1-fellow-traitors-list" class="font-semibold"></span>
+        </div>
         <button id="host-first-night-btn" onclick="completeFirstNight()" class="w-full mt-2 py-3 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition hidden">
           Proceed to Morning Breakfast
         </button>
@@ -150,6 +158,11 @@
 
       <!-- Traitor View (Night 2+) -->
       <div id="night-traitor-view" class="space-y-4 text-left hidden">
+        <div id="night-fellow-traitors" class="hidden p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-xs text-red-200 text-center">
+          <span class="uppercase tracking-wider font-bold text-red-400 block mb-1">Fellow Traitors</span>
+          <span id="night-fellow-traitors-list" class="font-semibold"></span>
+        </div>
+
         <div id="traitor-mode-toggle" class="grid grid-cols-2 gap-2 hidden">
           <button id="mode-murder-btn" onclick="setTraitorNightMode('MURDER')" class="py-2 px-3 rounded-xl text-xs font-bold border bg-red-950/60 border-red-500 text-red-200">
             🗡️ Murder a Faithful
@@ -213,14 +226,13 @@
         </div>
       </div>
 
-      <!-- Limited Shield Claim Box -->
-      <div id="shield-claim-box" class="p-4 bg-sky-950/35 border border-sky-500/40 rounded-2xl space-y-3 text-left">
+      <!-- Limited Shield Claim Box (Appears Randomly During Mission) -->
+      <div id="shield-claim-box" class="hidden p-4 bg-sky-950/35 border border-sky-500/40 rounded-2xl space-y-3 text-left">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-sky-300">🛡️ Limited Mission Shields</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-sky-300">🛡️ Shield Appeared!</span>
           <span id="shields-remaining-badge" class="text-xs font-bold bg-sky-900/70 text-sky-200 px-2.5 py-0.5 rounded-full">0 / 0 Remaining</span>
         </div>
-        <p class="text-xs text-slate-300">Only <span id="shield-limit-text" class="font-bold text-sky-300">1</span> shield is available in this challenge. A shield protects you from Night Murder once!</p>
-        <p class="text-[11px] text-slate-400">Shield Holders: <span id="shield-holders-list" class="text-sky-200 font-semibold">None yet</span></p>
+        <p class="text-xs text-slate-300">Only <span id="shield-limit-text" class="font-bold text-sky-300">1</span> shield is available in this challenge. A shield protects you from Night Murder once—who claims it stays secret!</p>
         <button id="claim-shield-btn" onclick="claimShield()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded-xl shadow transition">
           Claim a Shield
         </button>
@@ -343,7 +355,7 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 14:29 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:13 GMT</span></p>
     </footer>
 
   </main>
@@ -449,12 +461,14 @@
       challengeSabotagedBy: [],
       shieldsAvailable: 0,
       shieldsClaimedBy: [],
+      shieldAppearsAt: 0,
       lastMissionSummary: ''
     };
 
     let selectedTarget = null;
     let traitorNightMode = 'MURDER';
     let finalPauseTimer = null;
+    let shieldRevealTimer = null;
 
     function normalizeState(s) {
       return {
@@ -469,7 +483,8 @@
         challengeCompletedBy: Array.isArray(s.challengeCompletedBy) ? s.challengeCompletedBy : [],
         challengeSabotageTaskDoneBy: Array.isArray(s.challengeSabotageTaskDoneBy) ? s.challengeSabotageTaskDoneBy : [],
         challengeSabotagedBy: Array.isArray(s.challengeSabotagedBy) ? s.challengeSabotagedBy : [],
-        shieldsClaimedBy: Array.isArray(s.shieldsClaimedBy) ? s.shieldsClaimedBy : []
+        shieldsClaimedBy: Array.isArray(s.shieldsClaimedBy) ? s.shieldsClaimedBy : [],
+        shieldAppearsAt: typeof s.shieldAppearsAt === 'number' ? s.shieldAppearsAt : 0
       };
     }
 
@@ -506,6 +521,29 @@
     function getChallengeShieldLimit() {
       const aliveCount = gameState.players.filter(p => p.alive).length;
       return aliveCount >= 5 ? 2 : 1;
+    }
+
+    function getRandomShieldDelayMs() {
+      // Pops up randomly between 10 seconds and 45 seconds after the task begins
+      return (10 + Math.floor(Math.random() * 36)) * 1000;
+    }
+
+    function updateFellowTraitorsUI(boxId, listId) {
+      const boxEl = document.getElementById(boxId);
+      const listEl = document.getElementById(listId);
+      if (!boxEl || !listEl) return;
+
+      const me = gameState.players.find(p => p.id === myId);
+      const allTraitors = gameState.players.filter(p => p.role === 'TRAITOR');
+      if (me && me.role === 'TRAITOR' && allTraitors.length >= 2) {
+        const fellowTraitors = allTraitors.filter(p => p.id !== myId);
+        listEl.innerText = fellowTraitors
+          .map(p => (p.alive ? p.name : `${p.name} (Eliminated)`))
+          .join(', ');
+        boxEl.classList.remove('hidden');
+      } else {
+        boxEl.classList.add('hidden');
+      }
     }
 
     async function createRoom() {
@@ -658,6 +696,7 @@
 
     function processShieldClaim(playerId) {
       if (!isHost) return;
+      if (Date.now() < (gameState.shieldAppearsAt || 0)) return;
       const player = gameState.players.find(p => p.id === playerId);
       if (!player || !player.alive || player.hasShield) return;
       if (gameState.shieldsClaimedBy.length >= gameState.shieldsAvailable) return;
@@ -688,6 +727,11 @@
 
     function syncUI() {
       updateStatusBar();
+      if (gameState.phase !== 'CHALLENGE' && shieldRevealTimer) {
+        clearTimeout(shieldRevealTimer);
+        shieldRevealTimer = null;
+      }
+
       if (gameState.phase === 'LOBBY') { updateLobbyUI(); showScreen('lobby'); }
       else if (gameState.phase === 'ROLE') { setupRoleUI(); showScreen('role'); }
       else if (gameState.phase === 'NIGHT') { setupNightUI(); showScreen('night'); }
@@ -766,6 +810,7 @@
       gameState.revoteDone = false;
       gameState.nightTiedTargetIds = [];
       gameState.nightRevoteDone = false;
+      gameState.shieldAppearsAt = 0;
       gameState.phase = 'ROLE';
       broadcastState();
     }
@@ -791,6 +836,8 @@
         roleIcon.innerText = '🛡️';
         roleDesc.innerText = 'You are Faithful. Complete missions to build the prize pot, claim scarce shields, and watch for suspicious behaviour!';
       }
+
+      updateFellowTraitorsUI('role-fellow-traitors', 'role-fellow-traitors-list');
     }
 
     function acknowledgeRole() {
@@ -827,6 +874,7 @@
         firstNotice.classList.remove('hidden');
         faithfulView.classList.add('hidden');
         traitorView.classList.add('hidden');
+        updateFellowTraitorsUI('night1-fellow-traitors', 'night1-fellow-traitors-list');
         if (isHost) {
           document.getElementById('host-first-night-btn').classList.remove('hidden');
           document.getElementById('client-first-night-msg').classList.add('hidden');
@@ -848,6 +896,7 @@
       if (me.role === 'TRAITOR') {
         faithfulView.classList.add('hidden');
         traitorView.classList.remove('hidden');
+        updateFellowTraitorsUI('night-fellow-traitors', 'night-fellow-traitors-list');
         const submitBtn = document.getElementById('submit-murder-btn');
         submitBtn.disabled = Boolean(gameState.nightVotes[myId]);
 
@@ -1080,6 +1129,7 @@
       gameState.challengeSabotagedBy = [];
       gameState.shieldsAvailable = getChallengeShieldLimit();
       gameState.shieldsClaimedBy = [];
+      gameState.shieldAppearsAt = Date.now() + getRandomShieldDelayMs();
       gameState.phase = 'CHALLENGE';
       broadcastState();
     }
@@ -1093,6 +1143,7 @@
       gameState.challengeSabotagedBy = [];
       gameState.shieldsAvailable = getChallengeShieldLimit();
       gameState.shieldsClaimedBy = [];
+      gameState.shieldAppearsAt = Date.now() + getRandomShieldDelayMs();
       broadcastState();
     }
 
@@ -1116,17 +1167,33 @@
       document.getElementById('challenge-reward').innerText = `Reward: £${c.reward.toLocaleString()}`;
       document.getElementById('challenge-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
 
+      // Handle random delayed shield reveal
+      const shieldBox = document.getElementById('shield-claim-box');
+      if (shieldRevealTimer) {
+        clearTimeout(shieldRevealTimer);
+        shieldRevealTimer = null;
+      }
+
+      const now = Date.now();
+      const appearsAt = gameState.shieldAppearsAt || 0;
+      if (now < appearsAt) {
+        shieldBox.classList.add('hidden');
+        shieldRevealTimer = setTimeout(() => {
+          shieldRevealTimer = null;
+          if (gameState.phase === 'CHALLENGE') {
+            setupChallengeUI();
+          }
+        }, appearsAt - now + 50);
+      } else {
+        shieldBox.classList.remove('hidden');
+      }
+
       const totalShields = gameState.shieldsAvailable || 1;
       const claimedCount = gameState.shieldsClaimedBy.length;
       const remainingShields = Math.max(0, totalShields - claimedCount);
 
       document.getElementById('shield-limit-text').innerText = totalShields;
       document.getElementById('shields-remaining-badge').innerText = `${remainingShields} / ${totalShields} Remaining`;
-
-      const holdersNames = gameState.shieldsClaimedBy
-        .map(id => gameState.players.find(p => p.id === id)?.name)
-        .filter(Boolean);
-      document.getElementById('shield-holders-list').innerText = holdersNames.length > 0 ? holdersNames.join(', ') : 'None yet';
 
       const me = gameState.players.find(p => p.id === myId);
       const claimShieldBtn = document.getElementById('claim-shield-btn');
@@ -1229,6 +1296,7 @@
     }
 
     function claimShield() {
+      if (Date.now() < (gameState.shieldAppearsAt || 0)) return;
       if (isHost) processShieldClaim(myId);
       else sendAction({ type: 'CLAIM_SHIELD', playerId: myId });
     }
