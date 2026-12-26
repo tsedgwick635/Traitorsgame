@@ -16,6 +16,20 @@
     .gold-text { background: linear-gradient(135deg, #d4af37 0%, #f3e5ab 50%, #aa771c 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .card-glow { box-shadow: 0 0 25px rgba(212, 175, 55, 0.15); }
     .red-glow { box-shadow: 0 0 25px rgba(220, 38, 38, 0.25); }
+    .chalkboard-surface {
+      background:
+        radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.04), transparent 45%),
+        radial-gradient(circle at 80% 70%, rgba(255, 255, 255, 0.03), transparent 50%),
+        #18221d;
+      border: 6px solid #5c3a21;
+      box-shadow:
+        inset 0 0 24px rgba(0, 0, 0, 0.65),
+        0 12px 30px rgba(0, 0, 0, 0.6);
+    }
+    .chalk-text {
+      color: #f4f1ea;
+      text-shadow: 0 0 2px rgba(244, 241, 234, 0.35);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-start p-4 md:p-8">
@@ -199,18 +213,18 @@
       </div>
 
       <button id="proceed-challenge-btn" onclick="proceedToChallenge()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition hidden">
-        Begin Today's Mission
+        Begin Today's Team Mission
       </button>
-      <p id="waiting-challenge-msg" class="text-xs text-slate-500 italic">Waiting for host to reveal the daily mission...</p>
+      <p id="waiting-challenge-msg" class="text-xs text-slate-500 italic">Waiting for host to reveal the daily team mission...</p>
     </section>
 
-    <!-- Screen: Day Mission / Challenge -->
+    <!-- Screen: Day Mission / Team Challenge -->
     <section id="screen-challenge" class="space-y-6 text-center hidden">
       <div class="space-y-2">
         <div class="inline-block px-3 py-1 bg-emerald-950 border border-emerald-500/30 rounded-full text-emerald-300 text-xs font-semibold uppercase tracking-widest mb-1">
-          Phase 3: The Mission
+          Phase 3: Team Mission
         </div>
-        <h2 class="font-cinzel text-2xl font-bold text-amber-200">Daily Challenge</h2>
+        <h2 class="font-cinzel text-2xl font-bold text-amber-200">Daily Team Challenge</h2>
         <p class="text-xs text-slate-400">Running Prize Pot: <span id="challenge-pot-display" class="text-amber-400 font-bold">£0</span></p>
       </div>
 
@@ -218,11 +232,12 @@
         <div class="flex items-center justify-center gap-2">
           <span class="text-4xl" id="challenge-icon">🎯</span>
           <span id="challenge-difficulty" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border">---</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border bg-indigo-950/70 text-indigo-300 border-indigo-500/40">Team Challenge</span>
         </div>
         <h3 id="challenge-title" class="font-cinzel text-xl font-bold text-amber-300">---</h3>
         <p id="challenge-desc" class="text-sm text-slate-200 leading-relaxed">---</p>
         <div class="inline-block px-3 py-1 bg-slate-900 rounded-lg text-xs text-amber-400 font-semibold border border-slate-700" id="challenge-reward">
-          Reward: £1,000
+          Team Reward: £1,000
         </div>
       </div>
 
@@ -232,7 +247,7 @@
           <span class="text-xs font-bold uppercase tracking-wider text-sky-300">🛡️ Shield Appeared!</span>
           <span id="shields-remaining-badge" class="text-xs font-bold bg-sky-900/70 text-sky-200 px-2.5 py-0.5 rounded-full">0 / 0 Remaining</span>
         </div>
-        <p class="text-xs text-slate-300">Only <span id="shield-limit-text" class="font-bold text-sky-300">1</span> shield is available in this challenge. A shield protects you from Night Murder once—who claims it stays secret!</p>
+        <p class="text-xs text-slate-300">Only <span id="shield-limit-text" class="font-bold text-sky-300">1</span> shield is available in this team challenge. A shield protects you from Night Murder once—who claims it stays secret!</p>
         <button id="claim-shield-btn" onclick="claimShield()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded-xl shadow transition">
           Claim a Shield
         </button>
@@ -257,20 +272,20 @@
 
       <!-- Anonymous Sabotage Alert -->
       <div id="sabotage-alert" class="p-3 bg-red-950/60 border border-red-600/50 rounded-xl text-xs text-red-300 font-semibold hidden animate-pulse">
-        ⚠️ Warning: <span id="sabotage-count-text">1 sabotage</span> detected in this mission!
+        ⚠️ Warning: <span id="sabotage-count-text">1 sabotage</span> detected in this team mission!
       </div>
 
       <div class="space-y-3">
-        <p class="text-xs text-slate-400">Players Completed: <span id="challenge-completed-count" class="text-white font-bold">0 / 0</span></p>
+        <p class="text-xs text-slate-400">Team Members Ready / Completed: <span id="challenge-completed-count" class="text-white font-bold">0 / 0</span></p>
         <button id="complete-challenge-btn" onclick="markChallengeDone()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition">
-          I Completed the Mission!
+          Our Team Completed the Mission!
         </button>
-        <p id="challenge-dead-msg" class="text-xs text-slate-500 italic hidden">You have been eliminated and can watch the mission unfold.</p>
+        <p id="challenge-dead-msg" class="text-xs text-slate-500 italic hidden">You have been eliminated and can watch the team mission unfold.</p>
       </div>
 
       <div id="host-challenge-controls" class="pt-4 border-t border-slate-800 space-y-2 hidden">
         <button onclick="rerollChallenge()" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-sm font-semibold rounded-xl transition">
-          🔄 Pick a Different Challenge
+          🔄 Pick a Different Team Challenge
         </button>
         <button onclick="proceedToRoundtable()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition">
           Gather at the Round Table
@@ -292,12 +307,22 @@
 
       <!-- Standard Banishment Vote -->
       <div id="roundtable-standard-box" class="space-y-4">
-        <div id="roundtable-options" class="space-y-2 text-left">
-          <!-- Banishment voting options -->
+        <div id="roundtable-vote-form" class="space-y-4">
+          <div id="roundtable-options" class="space-y-2 text-left">
+            <!-- Banishment voting options -->
+          </div>
+          <button id="submit-banish-btn" onclick="submitBanishVote()" class="w-full py-3.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold rounded-xl shadow-lg transition">
+            Cast Banishment Vote
+          </button>
         </div>
-        <button id="submit-banish-btn" onclick="submitBanishVote()" class="w-full py-3.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold rounded-xl shadow-lg transition">
-          Cast Banishment Vote
-        </button>
+
+        <!-- Chalkboard Vote Pop-Up Shown After Voting -->
+        <div id="chalkboard-vote-popup" class="hidden chalkboard-surface rounded-2xl p-6 text-center space-y-3">
+          <p class="font-cinzel text-xs uppercase tracking-[0.22em] text-amber-200/80">Chalkboard Vote Card</p>
+          <p class="text-xs text-stone-300">You voted to banish:</p>
+          <p id="chalkboard-voted-name" class="font-cinzel text-3xl font-black chalk-text py-1">---</p>
+          <p id="chalkboard-progress-text" class="text-xs text-emerald-200 font-semibold">0 / 0 players have voted</p>
+        </div>
       </div>
 
       <!-- Final 2 Players Choice: Vote Again or End Game -->
@@ -313,6 +338,14 @@
           End Game (Keep Both)
         </button>
         <p id="final-choice-status" class="text-xs text-slate-400 text-center italic"></p>
+      </div>
+
+      <!-- Host Progression Control Once Votes Are Shown -->
+      <div id="host-roundtable-controls" class="pt-4 border-t border-slate-800 space-y-2 hidden">
+        <p id="roundtable-votes-tally" class="text-xs text-slate-300 font-semibold">Votes Shown: 0 / 0</p>
+        <button id="host-advance-banishment-btn" onclick="advanceFromRoundtable()" class="w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition">
+          Reveal Banishment Result
+        </button>
       </div>
     </section>
 
@@ -355,7 +388,7 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:13 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 21:25 GMT</span></p>
     </footer>
 
   </main>
@@ -375,56 +408,56 @@
     const db = firebase.database();
 
     const CHALLENGES = [
-      { icon: "🔍", difficulty: "Easy", title: "Colour Scavenger Hunt", desc: "Find 3 objects around your home that are gold, yellow, or red and show or describe them within 60 seconds.", canSabotage: true, sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.", reward: 800 },
-      { icon: "🗣️", difficulty: "Easy", title: "Tongue Twister Trial", desc: "Say 'Six slippery snails slid slowly seaward' three times fast without stumbling.", canSabotage: false, reward: 800 },
-      { icon: "🧊", difficulty: "Easy", title: "The Freeze Frame", desc: "Strike a dramatic pose and hold completely still without laughing for 15 seconds.", canSabotage: true, sabotageTask: "Make a subtle funny face or movement to make someone else smile before time runs out.", reward: 800 },
-      { icon: "🧦", difficulty: "Easy", title: "Sock Puppet Alibi", desc: "Put a clean sock on your hand and have it state why you are Faithful for 15 seconds.", canSabotage: false, reward: 800 },
-      { icon: "🅰️", difficulty: "Easy", title: "Letter Rush", desc: "Name 3 foods and 3 animals starting with the first letter of your name in 15 seconds.", canSabotage: true, sabotageTask: "Slip in one word starting with the wrong letter and keep moving without pausing.", reward: 800 },
-      { icon: "👀", difficulty: "Easy", title: "No-Blink Stare", desc: "Stare at the camera or a fixed spot without blinking for 20 seconds.", canSabotage: false, reward: 800 },
-      { icon: "🧤", difficulty: "Easy", title: "One-Handed Task", desc: "Put on a sweater, jacket, or hoodie using only one hand.", canSabotage: true, sabotageTask: "Fumble with one sleeve for at least 5 seconds before putting it on.", reward: 800 },
-      { icon: "🎵", difficulty: "Easy", title: "Hum That Tune", desc: "Hum a well-known theme song or nursery rhyme for 15 seconds so others can guess it.", canSabotage: false, reward: 800 },
-      { icon: "🪙", difficulty: "Easy", title: "Coin Flip Call", desc: "Flip a coin (or pick heads/tails) and call the result before it lands.", canSabotage: false, reward: 800 },
-      { icon: "🪑", difficulty: "Easy", title: "Quiet Stand-Up", desc: "Stand up from a chair and sit back down as quietly as possible.", canSabotage: true, sabotageTask: "Let out an audible sigh or tap the chair right as you sit down.", reward: 800 },
-      { icon: "📖", difficulty: "Easy", title: "Random Page Pick", desc: "Open a book to a random page and read the third sentence aloud clearly.", canSabotage: false, reward: 800 },
-      { icon: "🖐️", difficulty: "Easy", title: "Finger Count", desc: "Count from 1 to 10 on your fingers in under 10 seconds without skipping numbers.", canSabotage: false, reward: 800 },
-      { icon: "🥤", difficulty: "Easy", title: "Mug or Cup Fetch", desc: "Bring a mug or cup to your seat and name 3 things you could put in it.", canSabotage: true, sabotageTask: "Suggest putting a ridiculous item (like soup in a colander) with a straight face.", reward: 800 },
-      { icon: "😊", difficulty: "Easy", title: "Stone Face", desc: "Keep a completely neutral, expressionless face for 15 seconds while others talk.", canSabotage: false, reward: 800 },
-      { icon: "🔤", difficulty: "Easy", title: "Backwards Word", desc: "Spell the word 'CASTLE' backwards out loud in 10 seconds.", canSabotage: false, reward: 800 },
-      { icon: "💡", difficulty: "Easy", title: "Light Switch Dash", desc: "Walk to a light switch, turn it on or off, and return in 15 seconds.", canSabotage: true, sabotageTask: "Take a detour or pause for 3 seconds mid-walk to eat up clock time.", reward: 800 },
-      { icon: "📌", difficulty: "Easy", title: "Three Household Items", desc: "Gather a pen, a piece of paper, and a spoon in 30 seconds.", canSabotage: false, reward: 800 },
-      { icon: "👏", difficulty: "Easy", title: "Rhythm Clap", desc: "Clap a simple 4-beat pattern three times in a row evenly.", canSabotage: false, reward: 800 },
-      { icon: "📚", difficulty: "Medium", title: "The Book Stack", desc: "Balance a book on your head while saying 'I am a Faithful player' and stand up once.", canSabotage: true, sabotageTask: "Let the book slide off right after standing up and blame your balance.", reward: 1200 },
-      { icon: "✍️", difficulty: "Medium", title: "Blindfolded Castle", desc: "Close your eyes and draw a castle with towers and a door in 30 seconds.", canSabotage: false, reward: 1200 },
-      { icon: "🥄", difficulty: "Medium", title: "Spoon Balance", desc: "Balance a small object (like a sock or coin) on a spoon for 15 seconds.", canSabotage: true, sabotageTask: "Choose a tiny or slippery object that drops before the 15 seconds end.", reward: 1200 },
-      { icon: "🎭", difficulty: "Medium", title: "Silent Charades", desc: "Act out brushing your teeth, making tea, or walking a dog without speaking.", canSabotage: false, reward: 1200 },
-      { icon: "⏱️", difficulty: "Medium", title: "Human Stopwatch", desc: "Close your eyes and call out when you think 15 seconds have passed.", canSabotage: true, sabotageTask: "Call out around 8 seconds or wait past 22 seconds while acting sure.", reward: 1200 },
-      { icon: "🧠", difficulty: "Medium", title: "Capital City Sprint", desc: "Name 4 world capital cities in 15 seconds without repeating one.", canSabotage: false, reward: 1200 },
-      { icon: "📝", difficulty: "Medium", title: "No 'S' Allowed", desc: "Speak for 20 seconds about your favourite food without saying any word with the letter S.", canSabotage: true, sabotageTask: "Say a word containing the letter 'S' smoothly and act as if you didn't.", reward: 1200 },
-      { icon: "🎨", difficulty: "Medium", title: "Non-Dominant Hand Draw", desc: "Draw a star and a smiley face using your non-dominant hand in 25 seconds.", canSabotage: false, reward: 1200 },
-      { icon: "🔄", difficulty: "Medium", title: "Countdown from 20", desc: "Count backwards from 20 to 1 at a steady pace without stumbling.", canSabotage: false, reward: 1200 },
-      { icon: "🧩", difficulty: "Medium", title: "Riddle Solver", desc: "Answer this riddle in 20 seconds: 'What has keys that open no locks, space but no room, and you can enter but not go outside?' (A keyboard).", canSabotage: true, sabotageTask: "Propose a wrong answer (like a map or a piano) first to steer others wrong.", reward: 1200 },
-      { icon: "📦", difficulty: "Medium", title: "Memory List", desc: "Listen to 4 items named by the host and repeat all 4 back in order.", canSabotage: false, reward: 1200 },
-      { icon: "🏃", difficulty: "Medium", title: "Touch 4 Textures", desc: "Touch something soft, something hard, something metal, and something smooth in 30 seconds.", canSabotage: false, reward: 1200 },
-      { icon: "🗣️", difficulty: "Medium", title: "Whisper Challenge", desc: "Whisper a 6-word sentence clearly enough for teammates to guess.", canSabotage: true, sabotageTask: "Mumble a completely different word so teammates guess the wrong thing.", reward: 1200 },
-      { icon: "⚖️", difficulty: "Medium", title: "One-Leg Balance", desc: "Stand on one foot for 20 seconds without touching the floor with the other foot.", canSabotage: false, reward: 1200 },
-      { icon: "🃏", difficulty: "Medium", title: "Two Truths, One Lie", desc: "Share two true facts and one lie about yourself; the group must spot the lie.", canSabotage: true, sabotageTask: "Make your lie sound almost identical to a true fact to trip up guessers.", reward: 1200 },
-      { icon: "🔤", difficulty: "Medium", title: "Alphabet Chain", desc: "Say a word for each letter from A to H in 15 seconds.", canSabotage: false, reward: 1200 },
-      { icon: "🎯", difficulty: "Medium", title: "Toss & Catch", desc: "Toss a rolled-up pair of socks into the air and catch it 5 times in a row.", canSabotage: false, reward: 1200 },
-      { icon: "🔥", difficulty: "Hard", title: "Rapid Alphabet Categories", desc: "Name a fruit, a country, and a sport in alphabetical order (A, B, C) in 12 seconds.", canSabotage: true, sabotageTask: "Put one item out of A-B-C order and keep talking quickly.", reward: 1800 },
-      { icon: "⏳", difficulty: "Hard", title: "30-Second Blind Timer", desc: "Close your eyes and count to 30 seconds in your head without looking at a clock.", canSabotage: false, reward: 1800 },
-      { icon: "🤐", difficulty: "Hard", title: "No Yes, No No", desc: "Answer 4 rapid questions from the group for 25 seconds without saying 'yes' or 'no'.", canSabotage: true, sabotageTask: "Slip 'yes' or 'no' into an answer while speaking fast.", reward: 1800 },
-      { icon: "🧱", difficulty: "Hard", title: "5-Item Tower", desc: "Stack 5 small household items on top of each other so they stand for 10 seconds.", canSabotage: false, reward: 1800 },
-      { icon: "📜", difficulty: "Hard", title: "Double Tongue Twister", desc: "Say 'Peter Piper picked a peck of pickled peppers' twice fast without tripping.", canSabotage: false, reward: 1800 },
-      { icon: "🧮", difficulty: "Hard", title: "Mental Math Chain", desc: "Start at 15, add 17, subtract 9, multiply by 2, and subtract 6 in 20 seconds (Answer: 34).", canSabotage: true, sabotageTask: "Call out a close-sounding wrong total (like 32 or 36) with full confidence.", reward: 1800 },
-      { icon: "🕵️", difficulty: "Hard", title: "Spot the Change", desc: "Look away for 10 seconds while someone changes one visible thing, then name it.", canSabotage: false, reward: 1800 },
-      { icon: "✍️", difficulty: "Hard", title: "Mirror Writing", desc: "Write your first name backwards from right to left in 20 seconds.", canSabotage: false, reward: 1800 },
-      { icon: "🎭", difficulty: "Hard", title: "Emotion Switch", desc: "Deliver the exact same sentence ('I found the clue') excitedly, sadly, and angrily in 15 seconds.", canSabotage: true, sabotageTask: "Deliver two of the emotions in almost the same tone to rush the round.", reward: 1800 },
-      { icon: "🧭", difficulty: "Hard", title: "Compass Directions", desc: "Name 5 countries in Europe without repeating any in 15 seconds.", canSabotage: false, reward: 1800 },
-      { icon: "⏱️", difficulty: "Hard", title: "25-Second Freeze & Balance", desc: "Stand on one foot and hold a frozen pose for 25 seconds.", canSabotage: true, sabotageTask: "Lower your raised foot or break your pose before 20 seconds.", reward: 1800 },
-      { icon: "🗣️", difficulty: "Hard", title: "No Vowels Starter", desc: "Say 4 words in 15 seconds that have no 'A', 'E', 'I', 'O', or 'U' in their spelling (like 'gym', 'dry', 'fly', 'sky').", canSabotage: false, reward: 1800 },
-      { icon: "🎲", difficulty: "Hard", title: "Rapid Clue Chain", desc: "Give 3 one-word clues for 'PENGUIN' without saying 'bird', 'ice', 'cold', or 'waddle'.", canSabotage: true, sabotageTask: "Give an ambiguous clue that leads teammates toward a different animal.", reward: 1800 },
-      { icon: "🏃", difficulty: "Hard", title: "Scavenger Sprint (5 Items)", desc: "Bring 5 different items (a book, a spoon, a sock, a pen, and a cup) in 45 seconds.", canSabotage: false, reward: 1800 },
-      { icon: "🏆", difficulty: "Hard", title: "Final Castle Recall", desc: "Name 5 things that happened earlier in the game (banishments, murders, or missions) in 20 seconds.", canSabotage: false, reward: 1800 }
+      { icon: "🔍", difficulty: "Easy", title: "Team Colour Scavenger Hunt", desc: "Working together as a team, find 3 objects around your homes that are gold, yellow, or red and show them within 60 seconds.", canSabotage: true, sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.", reward: 800 },
+      { icon: "🗣️", difficulty: "Easy", title: "Team Tongue Twister Relay", desc: "As a team, say 'Six slippery snails slid slowly seaward' three times fast in turn without stumbling.", canSabotage: false, reward: 800 },
+      { icon: "🧊", difficulty: "Easy", title: "Team Freeze Frame", desc: "As a team, strike dramatic poses and hold completely still without laughing for 15 seconds.", canSabotage: true, sabotageTask: "Make a subtle funny face or movement to make teammates smile before time runs out.", reward: 800 },
+      { icon: "🧦", difficulty: "Easy", title: "Team Sock Puppet Alibi", desc: "Put clean socks on your hands and have the team state together why you are Faithful for 15 seconds.", canSabotage: false, reward: 800 },
+      { icon: "🅰️", difficulty: "Easy", title: "Team Letter Rush", desc: "Together as a team, name 3 foods and 3 animals starting with the first letter of the host's name in 15 seconds.", canSabotage: true, sabotageTask: "Slip in one word starting with the wrong letter and keep moving without pausing.", reward: 800 },
+      { icon: "👀", difficulty: "Easy", title: "Team No-Blink Stare", desc: "As a team, stare at the camera or a fixed spot without blinking for 20 seconds.", canSabotage: false, reward: 800 },
+      { icon: "🧤", difficulty: "Easy", title: "Team One-Handed Task", desc: "Every active player puts on a sweater, jacket, or hoodie using only one hand.", canSabotage: true, sabotageTask: "Fumble with one sleeve for at least 5 seconds before putting it on.", reward: 800 },
+      { icon: "🎵", difficulty: "Easy", title: "Team Hum That Tune", desc: "Hum a well-known theme song or nursery rhyme together for 15 seconds so the group guesses it.", canSabotage: false, reward: 800 },
+      { icon: "🪙", difficulty: "Easy", title: "Team Coin Flip Call", desc: "As a team, agree on heads or tails and call the result before a coin flip lands.", canSabotage: false, reward: 800 },
+      { icon: "🪑", difficulty: "Easy", title: "Team Quiet Stand-Up", desc: "As a team, stand up from your seats and sit back down as quietly as possible.", canSabotage: true, sabotageTask: "Let out an audible sigh or tap your chair right as you sit down.", reward: 800 },
+      { icon: "📖", difficulty: "Easy", title: "Team Random Page Pick", desc: "Open a book to a random page and have teammates read sentences in turn clearly.", canSabotage: false, reward: 800 },
+      { icon: "🖐️", difficulty: "Easy", title: "Team Finger Count", desc: "As a team, count from 1 to 10 on your fingers in under 10 seconds without skipping numbers.", canSabotage: false, reward: 800 },
+      { icon: "🥤", difficulty: "Easy", title: "Team Mug or Cup Fetch", desc: "As a team, bring mugs or cups to your seats and name 3 things you could put in them.", canSabotage: true, sabotageTask: "Suggest putting a ridiculous item (like soup in a colander) with a straight face.", reward: 800 },
+      { icon: "😊", difficulty: "Easy", title: "Team Stone Face", desc: "As a team, keep completely neutral, expressionless faces for 15 seconds while others talk.", canSabotage: false, reward: 800 },
+      { icon: "🔤", difficulty: "Easy", title: "Team Backwards Word", desc: "Together as a team, spell the word 'CASTLE' backwards out loud in 10 seconds.", canSabotage: false, reward: 800 },
+      { icon: "💡", difficulty: "Easy", title: "Team Light Switch Dash", desc: "As a team, toggle a light switch on or off and return to your seat in 15 seconds.", canSabotage: true, sabotageTask: "Take a detour or pause for 3 seconds mid-walk to eat up clock time.", reward: 800 },
+      { icon: "📌", difficulty: "Easy", title: "Team Three Household Items", desc: "Working as a team, gather a pen, a piece of paper, and a spoon in 30 seconds.", canSabotage: false, reward: 800 },
+      { icon: "👏", difficulty: "Easy", title: "Team Rhythm Clap", desc: "As a team, clap a simple 4-beat pattern three times in a row evenly.", canSabotage: false, reward: 800 },
+      { icon: "📚", difficulty: "Medium", title: "Team Book Stack", desc: "As a team, balance books on your heads while saying 'We are Faithful players' and stand up once.", canSabotage: true, sabotageTask: "Let your book slide off right after standing up and blame your balance.", reward: 1200 },
+      { icon: "✍️", difficulty: "Medium", title: "Team Blindfolded Castle", desc: "With eyes closed, draw a castle with towers and a door together in 30 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🥄", difficulty: "Medium", title: "Team Spoon Balance", desc: "As a team, balance small objects (like a sock or coin) on spoons for 15 seconds.", canSabotage: true, sabotageTask: "Choose a tiny or slippery object that drops before the 15 seconds end.", reward: 1200 },
+      { icon: "🎭", difficulty: "Medium", title: "Team Silent Charades", desc: "Act out brushing teeth, making tea, or walking a dog as a team without speaking.", canSabotage: false, reward: 1200 },
+      { icon: "⏱️", difficulty: "Medium", title: "Team Human Stopwatch", desc: "Close your eyes as a team and call out together when you think 15 seconds have passed.", canSabotage: true, sabotageTask: "Call out around 8 seconds or wait past 22 seconds while acting sure.", reward: 1200 },
+      { icon: "🧠", difficulty: "Medium", title: "Team Capital City Sprint", desc: "Working as a team, name 4 world capital cities in 15 seconds without repeating one.", canSabotage: false, reward: 1200 },
+      { icon: "📝", difficulty: "Medium", title: "Team No 'S' Allowed", desc: "Speak as a team for 20 seconds about your favourite food without saying any word with the letter S.", canSabotage: true, sabotageTask: "Say a word containing the letter 'S' smoothly and act as if you didn't.", reward: 1200 },
+      { icon: "🎨", difficulty: "Medium", title: "Team Non-Dominant Hand Draw", desc: "Draw a star and a smiley face using your non-dominant hand in 25 seconds as a team.", canSabotage: false, reward: 1200 },
+      { icon: "🔄", difficulty: "Medium", title: "Team Countdown from 20", desc: "Count backwards from 20 to 1 as a team at a steady pace without stumbling.", canSabotage: false, reward: 1200 },
+      { icon: "🧩", difficulty: "Medium", title: "Team Riddle Solver", desc: "Solve together in 20 seconds: 'What has keys that open no locks, space but no room, and you can enter but not go outside?' (A keyboard).", canSabotage: true, sabotageTask: "Propose a wrong answer (like a map or a piano) first to steer the team wrong.", reward: 1200 },
+      { icon: "📦", difficulty: "Medium", title: "Team Memory List", desc: "Listen to 4 items named by the host and repeat all 4 back in order as a team.", canSabotage: false, reward: 1200 },
+      { icon: "🏃", difficulty: "Medium", title: "Team Touch 4 Textures", desc: "As a team, touch something soft, something hard, something metal, and something smooth in 30 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🗣️", difficulty: "Medium", title: "Team Whisper Challenge", desc: "Pass a 6-word sentence by whispering through the team clearly enough to get it right.", canSabotage: true, sabotageTask: "Whisper a slightly different word so the final guess is wrong.", reward: 1200 },
+      { icon: "⚖️", difficulty: "Medium", title: "Team One-Leg Balance", desc: "As a team, stand on one foot for 20 seconds without touching the floor with the other foot.", canSabotage: false, reward: 1200 },
+      { icon: "🃏", difficulty: "Medium", title: "Team Two Truths, One Lie", desc: "Share two true facts and one lie as a team; the group must spot the lie.", canSabotage: true, sabotageTask: "Make your lie sound almost identical to a true fact to trip up the group.", reward: 1200 },
+      { icon: "🔤", difficulty: "Medium", title: "Team Alphabet Chain", desc: "As a team, say a word for each letter from A to H in 15 seconds.", canSabotage: false, reward: 1200 },
+      { icon: "🎯", difficulty: "Medium", title: "Team Toss & Catch", desc: "Toss rolled-up socks into the air and catch them 5 times in a row as a team.", canSabotage: false, reward: 1200 },
+      { icon: "🔥", difficulty: "Hard", title: "Team Rapid Alphabet Categories", desc: "Working as a team, name a fruit, a country, and a sport in A-B-C order in 12 seconds.", canSabotage: true, sabotageTask: "Put one item out of A-B-C order and keep talking quickly.", reward: 1800 },
+      { icon: "⏳", difficulty: "Hard", title: "Team 30-Second Blind Timer", desc: "Close your eyes as a team and count to 30 seconds in your heads without looking at a clock.", canSabotage: false, reward: 1800 },
+      { icon: "🤐", difficulty: "Hard", title: "Team No Yes, No No", desc: "Answer 4 rapid questions as a team for 25 seconds without saying 'yes' or 'no'.", canSabotage: true, sabotageTask: "Slip 'yes' or 'no' into an answer while speaking fast.", reward: 1800 },
+      { icon: "🧱", difficulty: "Hard", title: "Team 5-Item Tower", desc: "Stack 5 small household items on top of each other so they stand for 10 seconds as a team.", canSabotage: false, reward: 1800 },
+      { icon: "📜", difficulty: "Hard", title: "Team Double Tongue Twister", desc: "Say 'Peter Piper picked a peck of pickled peppers' twice fast as a team without tripping.", canSabotage: false, reward: 1800 },
+      { icon: "🧮", difficulty: "Hard", title: "Team Mental Math Chain", desc: "Start at 15, add 17, subtract 9, multiply by 2, and subtract 6 as a team in 20 seconds (Answer: 34).", canSabotage: true, sabotageTask: "Call out a close-sounding wrong total (like 32 or 36) with full confidence.", reward: 1800 },
+      { icon: "🕵️", difficulty: "Hard", title: "Team Spot the Change", desc: "Look away for 10 seconds while someone changes one visible thing, then name it as a team.", canSabotage: false, reward: 1800 },
+      { icon: "✍️", difficulty: "Hard", title: "Team Mirror Writing", desc: "Write your first names backwards from right to left in 20 seconds as a team.", canSabotage: false, reward: 1800 },
+      { icon: "🎭", difficulty: "Hard", title: "Team Emotion Switch", desc: "Deliver the exact same sentence ('I found the clue') excitedly, sadly, and angrily as a team in 15 seconds.", canSabotage: true, sabotageTask: "Deliver two of the emotions in almost the same tone to rush the round.", reward: 1800 },
+      { icon: "🧭", difficulty: "Hard", title: "Team Compass Directions", desc: "Working as a team, name 5 countries in Europe without repeating any in 15 seconds.", canSabotage: false, reward: 1800 },
+      { icon: "⏱️", difficulty: "Hard", title: "Team 25-Second Freeze & Balance", desc: "Stand on one foot and hold a frozen pose for 25 seconds as a team.", canSabotage: true, sabotageTask: "Lower your raised foot or break your pose before 20 seconds.", reward: 1800 },
+      { icon: "🗣️", difficulty: "Hard", title: "Team No Vowels Starter", desc: "Say 4 words as a team in 15 seconds with no 'A', 'E', 'I', 'O', or 'U' in their spelling (like 'gym', 'dry', 'fly', 'sky').", canSabotage: false, reward: 1800 },
+      { icon: "🎲", difficulty: "Hard", title: "Team Rapid Clue Chain", desc: "Give 3 one-word clues as a team for 'PENGUIN' without saying 'bird', 'ice', 'cold', or 'waddle'.", canSabotage: true, sabotageTask: "Give an ambiguous clue that leads the team toward a different animal.", reward: 1800 },
+      { icon: "🏃", difficulty: "Hard", title: "Team Scavenger Sprint (5 Items)", desc: "Bring 5 different items (a book, a spoon, a sock, a pen, and a cup) in 45 seconds as a team.", canSabotage: false, reward: 1800 },
+      { icon: "🏆", difficulty: "Hard", title: "Team Final Castle Recall", desc: "Name 5 things that happened earlier in the game (banishments, murders, or missions) as a team in 20 seconds.", canSabotage: false, reward: 1800 }
     ];
 
     let myId = 'p_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
@@ -524,7 +557,6 @@
     }
 
     function getRandomShieldDelayMs() {
-      // Pops up randomly between 10 seconds and 45 seconds after the task begins
       return (10 + Math.floor(Math.random() * 36)) * 1000;
     }
 
@@ -664,8 +696,7 @@
       } else if (data.type === 'CHALLENGE_SABOTAGE') {
         processSabotageExecute(data.playerId);
       } else if (data.type === 'BANISH_VOTE') {
-        gameState.dayVotes[data.voterId] = data.targetId;
-        checkDayVotesComplete();
+        recordBanishVote(data.voterId, data.targetId);
       } else if (data.type === 'FINAL_DECISION') {
         processFinalDecision(data.playerId, data.choice);
       }
@@ -829,12 +860,12 @@
         roleTitle.innerText = 'TRAITOR';
         roleTitle.className = 'font-cinzel text-3xl font-black tracking-widest text-red-500';
         roleIcon.innerText = '🗡️';
-        roleDesc.innerText = 'You are a Traitor. Murder the Faithful at night (from Night 2 onward) and pull off secret sabotage tasks on eligible missions to drain the pot.';
+        roleDesc.innerText = 'You are a Traitor. Murder the Faithful at night (from Night 2 onward) and pull off secret sabotage tasks on eligible team missions to drain the pot.';
       } else {
         roleTitle.innerText = 'FAITHFUL';
         roleTitle.className = 'font-cinzel text-3xl font-black tracking-widest text-emerald-400';
         roleIcon.innerText = '🛡️';
-        roleDesc.innerText = 'You are Faithful. Complete missions to build the prize pot, claim scarce shields, and watch for suspicious behaviour!';
+        roleDesc.innerText = 'You are Faithful. Work together in team missions to build the prize pot, claim scarce shields, and spot suspicious behaviour!';
       }
 
       updateFellowTraitorsUI('role-fellow-traitors', 'role-fellow-traitors-list');
@@ -1092,7 +1123,7 @@
           iconEl.innerText = '🌅';
           victimName.innerText = 'A QUIET FIRST NIGHT';
           victimName.className = 'font-cinzel text-2xl font-bold text-amber-300';
-          victimDesc.innerText = 'No one was murdered on the first night. Everyone arrives safely at breakfast—and the first mission awaits!';
+          victimDesc.innerText = 'No one was murdered on the first night. Everyone arrives safely at breakfast—and the first team mission awaits!';
         } else if (gameState.lastMurdered.recruited) {
           iconEl.innerText = '🎭';
           victimName.innerText = 'A NEW TRAITOR RECRUITED';
@@ -1164,10 +1195,9 @@
 
       document.getElementById('challenge-title').innerText = c.title;
       document.getElementById('challenge-desc').innerText = c.desc;
-      document.getElementById('challenge-reward').innerText = `Reward: £${c.reward.toLocaleString()}`;
+      document.getElementById('challenge-reward').innerText = `Team Reward: £${c.reward.toLocaleString()}`;
       document.getElementById('challenge-pot-display').innerText = `£${gameState.prizePot.toLocaleString()}`;
 
-      // Handle random delayed shield reveal
       const shieldBox = document.getElementById('shield-claim-box');
       if (shieldRevealTimer) {
         clearTimeout(shieldRevealTimer);
@@ -1278,11 +1308,11 @@
         if (gameState.challengeCompletedBy.includes(myId)) {
           completeBtn.disabled = true;
           completeBtn.className = 'w-full py-3 bg-slate-700 text-emerald-400 font-bold rounded-xl cursor-not-allowed';
-          completeBtn.innerText = '✓ Mission Completed!';
+          completeBtn.innerText = '✓ Team Mission Confirmed!';
         } else {
           completeBtn.disabled = false;
           completeBtn.className = 'w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition';
-          completeBtn.innerText = 'I Completed the Mission!';
+          completeBtn.innerText = 'Our Team Completed the Mission!';
         }
       }
 
@@ -1334,11 +1364,11 @@
       gameState.prizePot = Math.max(0, gameState.prizePot + netChange);
 
       if (sabCount > 0) {
-        gameState.lastMissionSummary = `Mission Result: £${baseEarned.toLocaleString()} earned, -£${penalty.toLocaleString()} lost to sabotage! (Running Pot: £${gameState.prizePot.toLocaleString()})`;
+        gameState.lastMissionSummary = `Team Mission Result: £${baseEarned.toLocaleString()} earned, -£${penalty.toLocaleString()} lost to sabotage! (Running Pot: £${gameState.prizePot.toLocaleString()})`;
       } else if (passed) {
-        gameState.lastMissionSummary = `Mission Passed! +£${baseEarned.toLocaleString()} added (Running Pot: £${gameState.prizePot.toLocaleString()})`;
+        gameState.lastMissionSummary = `Team Mission Passed! +£${baseEarned.toLocaleString()} added (Running Pot: £${gameState.prizePot.toLocaleString()})`;
       } else {
-        gameState.lastMissionSummary = `Mission Failed! £0 added (Running Pot: £${gameState.prizePot.toLocaleString()})`;
+        gameState.lastMissionSummary = `Team Mission Failed! £0 added (Running Pot: £${gameState.prizePot.toLocaleString()})`;
       }
 
       gameState.phase = 'ROUNDTABLE';
@@ -1379,6 +1409,21 @@
       });
     }
 
+    function recordBanishVote(voterId, targetId) {
+      if (!isHost) return;
+      const alivePlayers = gameState.players.filter(p => p.alive);
+      if (!alivePlayers.some(p => p.id === voterId)) return;
+      if (!targetId || targetId === voterId) return;
+      const allowedTargets = gameState.tiedTargetIds && gameState.tiedTargetIds.length > 0
+        ? gameState.tiedTargetIds
+        : null;
+      if (allowedTargets && !allowedTargets.includes(targetId)) return;
+      if (!gameState.players.some(t => t.id === targetId && t.alive)) return;
+
+      gameState.dayVotes[voterId] = targetId;
+      broadcastState();
+    }
+
     function setupRoundtableUI() {
       const me = gameState.players.find(p => p.id === myId);
       const alivePlayers = gameState.players.filter(p => p.alive);
@@ -1394,18 +1439,20 @@
 
       const standardBox = document.getElementById('roundtable-standard-box');
       const finalBox = document.getElementById('roundtable-final-box');
+      const voteFormEl = document.getElementById('roundtable-vote-form');
+      const chalkboardEl = document.getElementById('chalkboard-vote-popup');
+      const hostControlsEl = document.getElementById('host-roundtable-controls');
       const headingEl = document.getElementById('roundtable-heading');
       const subtextEl = document.getElementById('roundtable-subtext');
 
       if (!me || !me.alive) {
         standardBox.classList.remove('hidden');
         finalBox.classList.add('hidden');
+        voteFormEl.classList.remove('hidden');
+        chalkboardEl.classList.add('hidden');
         document.getElementById('roundtable-options').innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">You have been eliminated and can no longer vote.</p>';
         document.getElementById('submit-banish-btn').classList.add('hidden');
-        return;
-      }
-
-      if (isFinalTwo) {
+      } else if (isFinalTwo) {
         standardBox.classList.add('hidden');
         finalBox.classList.remove('hidden');
         headingEl.innerText = 'Final Round Table';
@@ -1429,49 +1476,82 @@
           endGameBtn.classList.remove('opacity-50', 'cursor-not-allowed');
           statusEl.innerText = '';
         }
-        return;
-      }
-
-      standardBox.classList.remove('hidden');
-      finalBox.classList.add('hidden');
-
-      const isTieRevote = Array.isArray(gameState.tiedTargetIds) && gameState.tiedTargetIds.length > 0;
-      if (isTieRevote) {
-        headingEl.innerText = 'Tie Revote';
-        subtextEl.innerText = 'Votes were tied! You can only vote for one of the tied players.';
-      } else if (gameState.finalVoteActive) {
-        headingEl.innerText = 'Final Banishment Vote';
-        subtextEl.innerText = 'Select the player to banish.';
       } else {
-        headingEl.innerText = 'Cast Your Vote';
-        subtextEl.innerText = alivePlayers.length <= 4
-          ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
-          : 'Vote for the player you believe is a Traitor.';
+        standardBox.classList.remove('hidden');
+        finalBox.classList.add('hidden');
+
+        const isTieRevote = Array.isArray(gameState.tiedTargetIds) && gameState.tiedTargetIds.length > 0;
+        if (isTieRevote) {
+          headingEl.innerText = 'Tie Revote';
+          subtextEl.innerText = 'Votes were tied! You can only vote for one of the tied players.';
+        } else if (gameState.finalVoteActive) {
+          headingEl.innerText = 'Final Banishment Vote';
+          subtextEl.innerText = 'Select the player to banish.';
+        } else {
+          headingEl.innerText = 'Cast Your Vote';
+          subtextEl.innerText = alivePlayers.length <= 4
+            ? 'Final two rounds: banished roles will NOT be revealed until the game ends.'
+            : 'Vote for the player you believe is a Traitor.';
+        }
+
+        const myVoteTargetId = gameState.dayVotes[myId];
+        const votedCount = alivePlayers.filter(p => Boolean(gameState.dayVotes[p.id])).length;
+
+        if (myVoteTargetId) {
+          const votedPlayer = gameState.players.find(p => p.id === myVoteTargetId);
+          voteFormEl.classList.add('hidden');
+          chalkboardEl.classList.remove('hidden');
+          document.getElementById('chalkboard-voted-name').innerText = votedPlayer ? votedPlayer.name : '---';
+          document.getElementById('chalkboard-progress-text').innerText = `${votedCount} / ${alivePlayers.length} players have voted & shown`;
+        } else {
+          voteFormEl.classList.remove('hidden');
+          chalkboardEl.classList.add('hidden');
+          const submitBtn = document.getElementById('submit-banish-btn');
+          submitBtn.classList.remove('hidden');
+          submitBtn.disabled = false;
+          submitBtn.innerText = isTieRevote ? 'Cast Revote' : 'Cast Banishment Vote';
+
+          let candidates = alivePlayers.filter(p => p.id !== myId);
+          if (isTieRevote) {
+            candidates = alivePlayers.filter(p => gameState.tiedTargetIds.includes(p.id) && p.id !== myId);
+          }
+          renderBanishCandidateList(candidates, isTieRevote);
+        }
       }
 
-      const submitBtn = document.getElementById('submit-banish-btn');
-      const alreadyVoted = Boolean(gameState.dayVotes[myId]);
-      submitBtn.classList.remove('hidden');
-      submitBtn.disabled = alreadyVoted;
-      submitBtn.innerText = alreadyVoted ? 'Vote Submitted' : (isTieRevote ? 'Cast Revote' : 'Cast Banishment Vote');
-
-      let candidates = alivePlayers.filter(p => p.id !== myId);
-      if (isTieRevote) {
-        candidates = alivePlayers.filter(p => gameState.tiedTargetIds.includes(p.id) && p.id !== myId);
+      if (isHost && !isFinalTwo) {
+        const votedCount = alivePlayers.filter(p => Boolean(gameState.dayVotes[p.id])).length;
+        const allVoted = alivePlayers.length > 0 && votedCount >= alivePlayers.length;
+        hostControlsEl.classList.remove('hidden');
+        document.getElementById('roundtable-votes-tally').innerText = `Votes Shown: ${votedCount} / ${alivePlayers.length}`;
+        const advanceBtn = document.getElementById('host-advance-banishment-btn');
+        advanceBtn.disabled = !allVoted;
+        if (allVoted) {
+          advanceBtn.className = 'w-full py-3.5 px-6 rounded-xl font-bold text-slate-950 gold-gradient hover:brightness-110 transition cursor-pointer';
+          advanceBtn.innerText = 'Everyone Has Voted — Reveal Banishment';
+        } else {
+          advanceBtn.className = 'w-full py-3.5 px-6 rounded-xl font-bold text-slate-400 bg-slate-800 border border-slate-700 cursor-not-allowed transition';
+          advanceBtn.innerText = `Waiting for All Votes (${votedCount}/${alivePlayers.length})...`;
+        }
+      } else {
+        hostControlsEl.classList.add('hidden');
       }
-      renderBanishCandidateList(candidates, isTieRevote);
     }
 
     function submitBanishVote() {
       if (!selectedTarget) return alert('Select a player to banish!');
       if (isHost) {
-        gameState.dayVotes[myId] = selectedTarget;
-        checkDayVotesComplete();
+        recordBanishVote(myId, selectedTarget);
       } else {
         sendAction({ type: 'BANISH_VOTE', voterId: myId, targetId: selectedTarget });
       }
       document.getElementById('submit-banish-btn').disabled = true;
       document.getElementById('submit-banish-btn').innerText = 'Vote Submitted';
+    }
+
+    function advanceFromRoundtable() {
+      if (!isHost) return;
+      checkDayVotesComplete();
     }
 
     function submitFinalDecision(choice) {
