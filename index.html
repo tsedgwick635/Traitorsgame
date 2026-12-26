@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The Traitors - Online Game</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- Firebase Compat SDKs (App + Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f3f4f6; }
@@ -341,36 +343,24 @@
     <!-- Footer: Creator & Last Updated -->
     <footer class="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500 space-y-1">
       <p>Created by Tom Sedgwick</p>
-      <p>Last updated: <span id="last-updated-date">December 25, 2026 at 18:34 GMT</span></p>
+      <p>Last updated: <span id="last-updated-date">December 26, 2026 at 00:52 GMT</span></p>
     </footer>
 
   </main>
 
   <script>
-    const PEER_CONFIG = {
-      debug: 2,
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          {
-            urls: 'turn:openrelay.metered.ca:80',
-            username: 'openrelayproject',
-            credential: 'openrelayproject'
-          },
-          {
-            urls: 'turn:openrelay.metered.ca:443',
-            username: 'openrelayproject',
-            credential: 'openrelayproject'
-          },
-          {
-            urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-            username: 'openrelayproject',
-            credential: 'openrelayproject'
-          }
-        ]
-      }
+    const firebaseConfig = {
+      apiKey: "AIzaSyAdE-ky3tqSGxuBE0CRV5Dcy25WYQkeVxE",
+      authDomain: "traitorsgame1.firebaseapp.com",
+      databaseURL: "https://traitorsgame1-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "traitorsgame1",
+      storageBucket: "traitorsgame1.firebasestorage.app",
+      messagingSenderId: "197794796773",
+      appId: "1:197794796773:web:349a9a192fa35671c1f00c"
     };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
 
     const CHALLENGES = [
       { icon: "🔍", difficulty: "Easy", title: "Colour Scavenger Hunt", desc: "Find 3 objects around your home that are gold, yellow, or red and show or describe them within 60 seconds.", canSabotage: true, sabotageTask: "Show one object that is clearly the wrong colour (like blue or green) and act like it matches.", reward: 800 },
@@ -425,13 +415,12 @@
       { icon: "🏆", difficulty: "Hard", title: "Final Castle Recall", desc: "Name 5 things that happened earlier in the game (banishments, murders, or missions) in 20 seconds.", canSabotage: false, reward: 1800 }
     ];
 
-    let peer = null;
-    let myId = '';
+    let myId = 'p_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
     let myName = '';
     let isHost = false;
     let roomCode = '';
-    let connections = {};
-    let hostConn = null;
+    let roomRef = null;
+    let actionsRef = null;
 
     let gameState = {
       phase: 'LOBBY',
@@ -467,6 +456,28 @@
     let traitorNightMode = 'MURDER';
     let finalPauseTimer = null;
 
+    function normalizeState(s) {
+      return {
+        ...s,
+        players: Array.isArray(s.players) ? s.players : [],
+        nightVotes: s.nightVotes || {},
+        nightTiedTargetIds: Array.isArray(s.nightTiedTargetIds) ? s.nightTiedTargetIds : [],
+        dayVotes: s.dayVotes || {},
+        tiedTargetIds: Array.isArray(s.tiedTargetIds) ? s.tiedTargetIds : [],
+        finalChoices: s.finalChoices || {},
+        usedChallengeIndices: Array.isArray(s.usedChallengeIndices) ? s.usedChallengeIndices : [],
+        challengeCompletedBy: Array.isArray(s.challengeCompletedBy) ? s.challengeCompletedBy : [],
+        challengeSabotageTaskDoneBy: Array.isArray(s.challengeSabotageTaskDoneBy) ? s.challengeSabotageTaskDoneBy : [],
+        challengeSabotagedBy: Array.isArray(s.challengeSabotagedBy) ? s.challengeSabotagedBy : [],
+        shieldsClaimedBy: Array.isArray(s.shieldsClaimedBy) ? s.shieldsClaimedBy : []
+      };
+    }
+
+    function sendAction(payload) {
+      if (!actionsRef) return;
+      actionsRef.push(payload);
+    }
+
     function showScreen(screenId) {
       const screens = ['welcome', 'lobby', 'role', 'night', 'breakfast', 'challenge', 'roundtable', 'banishment', 'gameover'];
       screens.forEach(s => {
@@ -497,36 +508,44 @@
       return aliveCount >= 5 ? 2 : 1;
     }
 
-    function createRoom() {
+    async function createRoom() {
       const nameInput = document.getElementById('player-name-input').value.trim();
       if (!nameInput) return showError('Please enter your name.');
+
       myName = nameInput;
       isHost = true;
       roomCode = generateCode();
+      roomRef = db.ref(`rooms/${roomCode}`);
+      actionsRef = db.ref(`rooms/${roomCode}/actions`);
 
       const errEl = document.getElementById('welcome-error');
       errEl.className = 'text-amber-400 text-xs';
       errEl.innerText = `Creating room ${roomCode}...`;
       errEl.classList.remove('hidden');
 
-      if (peer) peer.destroy();
-
-      peer = new Peer(`traitors-${roomCode}`, PEER_CONFIG);
-      peer.on('open', (id) => {
-        myId = id;
-        errEl.classList.add('hidden');
+      try {
         gameState.players = [{ id: myId, name: myName, isHost: true, alive: true, role: null, hasShield: false }];
-        setupHostHandlers();
+        await roomRef.child('state').set(gameState);
+        await actionsRef.remove();
+
+        setupHostListeners();
+        roomRef.child('state').on('value', (snap) => {
+          const val = snap.val();
+          if (val) {
+            gameState = normalizeState(val);
+            syncUI();
+          }
+        });
+
+        errEl.classList.add('hidden');
         updateLobbyUI();
         showScreen('lobby');
-      });
-      peer.on('error', (err) => {
-        if (err.type === 'unavailable-id') createRoom();
-        else showError(`Connection error: ${err.type || err}. Try again.`);
-      });
+      } catch (e) {
+        showError(`Could not create room: ${e.message}`);
+      }
     }
 
-    function joinRoom() {
+    async function joinRoom() {
       const nameInput = document.getElementById('player-name-input').value.trim();
       const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
       if (!nameInput || !codeInput || codeInput.length !== 4) {
@@ -536,59 +555,37 @@
       myName = nameInput;
       roomCode = codeInput;
       isHost = false;
+      roomRef = db.ref(`rooms/${roomCode}`);
+      actionsRef = db.ref(`rooms/${roomCode}/actions`);
 
       const errEl = document.getElementById('welcome-error');
       errEl.className = 'text-amber-400 text-xs';
       errEl.innerText = `Connecting to room ${roomCode}...`;
       errEl.classList.remove('hidden');
 
-      if (peer) peer.destroy();
+      try {
+        const snap = await roomRef.child('state').once('value');
+        if (!snap.exists()) {
+          return showError(`Room ${roomCode} not found. Double-check the code.`);
+        }
+        const currentState = normalizeState(snap.val());
+        if (currentState.phase !== 'LOBBY') {
+          return showError('This game has already started.');
+        }
 
-      peer = new Peer(PEER_CONFIG);
-
-      const timeout = setTimeout(() => {
-        errEl.className = 'text-red-400 text-xs';
-        errEl.innerText = 'Connection timed out. Try putting both devices on the same Wi-Fi, or ask the Host to refresh and create a new room.';
-      }, 15000);
-
-      peer.on('open', (id) => {
-        myId = id;
-        errEl.innerText = `Found network. Reaching host traitors-${roomCode}...`;
-        hostConn = peer.connect(`traitors-${roomCode}`, { reliable: true });
-
-        hostConn.on('open', () => {
-          clearTimeout(timeout);
-          errEl.innerText = 'Connected! Joining lobby...';
-          hostConn.send({ type: 'JOIN', name: myName, id: myId });
+        roomRef.child('state').on('value', (stateSnap) => {
+          const val = stateSnap.val();
+          if (val) {
+            errEl.classList.add('hidden');
+            gameState = normalizeState(val);
+            syncUI();
+          }
         });
 
-        hostConn.on('data', (data) => {
-          clearTimeout(timeout);
-          errEl.classList.add('hidden');
-          handleClientMessage(data);
-        });
-
-        hostConn.on('error', (err) => {
-          clearTimeout(timeout);
-          errEl.className = 'text-red-400 text-xs';
-          errEl.innerText = `Connection error: ${err.type || err}`;
-        });
-
-        hostConn.on('close', () => {
-          clearTimeout(timeout);
-          errEl.className = 'text-red-400 text-xs';
-          errEl.innerText = 'Disconnected from Host.';
-          errEl.classList.remove('hidden');
-        });
-      });
-
-      peer.on('error', (err) => {
-        clearTimeout(timeout);
-        errEl.className = 'text-red-400 text-xs';
-        errEl.innerText = err.type === 'peer-unavailable'
-          ? `Room ${roomCode} not found. Double-check the code and make sure the Host screen is still open.`
-          : `Peer error: ${err.type || err}`;
-      });
+        await actionsRef.push({ type: 'JOIN', name: myName, id: myId });
+      } catch (e) {
+        showError(`Join error: ${e.message}`);
+      }
     }
 
     function showError(msg) {
@@ -598,35 +595,21 @@
       errEl.classList.remove('hidden');
     }
 
-    function setupHostHandlers() {
-      peer.on('connection', (conn) => {
-        conn.on('data', (data) => handleHostMessage(conn, data));
-        conn.on('close', () => {
-          gameState.players = gameState.players.filter(p => p.id !== conn.peer);
-          delete connections[conn.peer];
-
-          if (gameState.phase === 'NIGHT') {
-            checkNightVotesComplete();
-          } else if (gameState.phase === 'ROUNDTABLE') {
-            checkDayVotesComplete();
-          }
-          broadcastState();
-          updateLobbyUI();
-        });
+    function setupHostListeners() {
+      actionsRef.on('child_added', (snap) => {
+        const data = snap.val();
+        if (!data) return;
+        snap.ref.remove();
+        handleHostAction(data);
       });
     }
 
-    function handleHostMessage(conn, data) {
+    function handleHostAction(data) {
       if (data.type === 'JOIN') {
-        if (gameState.phase !== 'LOBBY') {
-          conn.send({ type: 'ERROR', msg: 'This game has already started.' });
-          return;
-        }
+        if (gameState.phase !== 'LOBBY') return;
         if (gameState.players.some(p => p.id === data.id)) return;
-        connections[data.id] = conn;
         gameState.players.push({ id: data.id, name: data.name, isHost: false, alive: true, role: null, hasShield: false });
         broadcastState();
-        updateLobbyUI();
       } else if (data.type === 'CLAIM_SHIELD') {
         processShieldClaim(data.playerId);
       } else if (data.type === 'NIGHT_VOTE') {
@@ -684,23 +667,10 @@
       broadcastState();
     }
 
-    function handleClientMessage(data) {
-      if (data.type === 'STATE_UPDATE') {
-        gameState = data.state;
-        syncUI();
-      } else if (data.type === 'ERROR') {
-        alert(data.msg);
-        location.reload();
-      }
-    }
-
     function broadcastState() {
-      Object.values(connections).forEach(conn => {
-        if (conn && conn.open) {
-          conn.send({ type: 'STATE_UPDATE', state: gameState });
-        }
-      });
-      syncUI();
+      if (isHost && roomRef) {
+        roomRef.child('state').set(gameState);
+      }
     }
 
     function updateStatusBar() {
@@ -802,6 +772,7 @@
 
     function setupRoleUI() {
       const me = gameState.players.find(p => p.id === myId);
+      if (!me) return;
       const roleTitle = document.getElementById('role-title');
       const roleIcon = document.getElementById('role-icon');
       const roleDesc = document.getElementById('role-desc');
@@ -868,7 +839,7 @@
 
       firstNotice.classList.add('hidden');
       const me = gameState.players.find(p => p.id === myId);
-      if (!me.alive) {
+      if (!me || !me.alive) {
         faithfulView.classList.remove('hidden');
         traitorView.classList.add('hidden');
         return;
@@ -977,7 +948,7 @@
         gameState.nightVotes[myId] = { action, targetId: selectedTarget };
         checkNightVotesComplete();
       } else {
-        hostConn.send({ type: 'NIGHT_VOTE', voterId: myId, action, targetId: selectedTarget });
+        sendAction({ type: 'NIGHT_VOTE', voterId: myId, action, targetId: selectedTarget });
       }
       document.getElementById('submit-murder-btn').disabled = true;
       document.getElementById('submit-murder-btn').innerText = 'Choice Submitted';
@@ -1056,6 +1027,8 @@
         } else {
           gameState.phase = 'BREAKFAST';
         }
+        broadcastState();
+      } else {
         broadcastState();
       }
     }
@@ -1158,7 +1131,7 @@
       const me = gameState.players.find(p => p.id === myId);
       const claimShieldBtn = document.getElementById('claim-shield-btn');
 
-      if (!me.alive) {
+      if (!me || !me.alive) {
         claimShieldBtn.disabled = true;
         claimShieldBtn.className = 'w-full py-2.5 bg-slate-800 text-slate-500 text-sm font-bold rounded-xl cursor-not-allowed';
         claimShieldBtn.innerText = 'Eliminated Players Cannot Claim Shields';
@@ -1195,7 +1168,7 @@
       const taskBtn = document.getElementById('complete-sabotage-task-btn');
       const sabBtn = document.getElementById('sabotage-btn');
 
-      if (me.alive && me.role === 'TRAITOR' && c.canSabotage) {
+      if (me && me.alive && me.role === 'TRAITOR' && c.canSabotage) {
         sabBox.classList.remove('hidden');
         document.getElementById('challenge-sabotage-task').innerText = c.sabotageTask;
 
@@ -1229,7 +1202,7 @@
         sabBox.classList.add('hidden');
       }
 
-      if (!me.alive) {
+      if (!me || !me.alive) {
         completeBtn.classList.add('hidden');
         deadMsg.classList.remove('hidden');
       } else {
@@ -1257,7 +1230,7 @@
 
     function claimShield() {
       if (isHost) processShieldClaim(myId);
-      else hostConn.send({ type: 'CLAIM_SHIELD', playerId: myId });
+      else sendAction({ type: 'CLAIM_SHIELD', playerId: myId });
     }
 
     function markChallengeDone() {
@@ -1267,18 +1240,18 @@
           broadcastState();
         }
       } else {
-        hostConn.send({ type: 'CHALLENGE_DONE', playerId: myId });
+        sendAction({ type: 'CHALLENGE_DONE', playerId: myId });
       }
     }
 
     function completeSabotageTask() {
       if (isHost) processSabotageTaskDone(myId);
-      else hostConn.send({ type: 'SABOTAGE_TASK_DONE', playerId: myId });
+      else sendAction({ type: 'SABOTAGE_TASK_DONE', playerId: myId });
     }
 
     function triggerSabotage() {
       if (isHost) processSabotageExecute(myId);
-      else hostConn.send({ type: 'CHALLENGE_SABOTAGE', playerId: myId });
+      else sendAction({ type: 'CHALLENGE_SABOTAGE', playerId: myId });
     }
 
     function proceedToRoundtable() {
@@ -1356,7 +1329,7 @@
       const headingEl = document.getElementById('roundtable-heading');
       const subtextEl = document.getElementById('roundtable-subtext');
 
-      if (!me.alive) {
+      if (!me || !me.alive) {
         standardBox.classList.remove('hidden');
         finalBox.classList.add('hidden');
         document.getElementById('roundtable-options').innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">You have been eliminated and can no longer vote.</p>';
@@ -1427,7 +1400,7 @@
         gameState.dayVotes[myId] = selectedTarget;
         checkDayVotesComplete();
       } else {
-        hostConn.send({ type: 'BANISH_VOTE', voterId: myId, targetId: selectedTarget });
+        sendAction({ type: 'BANISH_VOTE', voterId: myId, targetId: selectedTarget });
       }
       document.getElementById('submit-banish-btn').disabled = true;
       document.getElementById('submit-banish-btn').innerText = 'Vote Submitted';
@@ -1435,7 +1408,7 @@
 
     function submitFinalDecision(choice) {
       if (isHost) processFinalDecision(myId, choice);
-      else hostConn.send({ type: 'FINAL_DECISION', playerId: myId, choice });
+      else sendAction({ type: 'FINAL_DECISION', playerId: myId, choice });
     }
 
     function processFinalDecision(playerId, choice) {
@@ -1572,6 +1545,8 @@
           gameState.phase = 'BANISHMENT';
         }
 
+        broadcastState();
+      } else {
         broadcastState();
       }
     }
